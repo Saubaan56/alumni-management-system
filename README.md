@@ -26,6 +26,9 @@ A centralised, client-side Alumni Directory built with **Semantic HTML5, CSS3, V
   - **★ Senior (`Gold`):** 5+ years experience (warm gold accent border & badge).
   - **◆ Rising (`Silver`):** Under 5 years experience (crisp slate/silver border & badge).
 - **Dark Mode Toggle (Persisted & Chart-Synced):** Clean light/dark theme switcher powered by CSS custom properties (`:root` + `[data-theme="dark"]`), persisted in `localStorage`, and automatically synced with Chart.js axis/gridline colors.
+- **Interactive 3D Card Tilt & Glare:** Smooth mouse-tracking 3D perspective tilt and soft specular glare on trading cards (respecting `prefers-reduced-motion`).
+- **Top Mentors Leaderboard:** Ranked table of available mentors inside the Analytics Dashboard with direct 1-click profile access.
+- **Floating Toast Notifications:** Instant feedback toasts for bookmarks, mentorship/referral requests, Excel imports, and filter resets.
 
 ---
 

@@ -130,10 +130,10 @@
        MAIN CONTENT AREA
        ========================================================= -->
   <main class="container main-content">
-    <!-- Toast Notification Banner (hidden until an event occurs) -->
+    <!-- Floating Toast Notification (fixed bottom-right for instant feedback) -->
     <div
       id="statusBanner"
-      class="status-banner hidden"
+      class="toast-banner hidden"
       role="status"
       aria-live="polite"
     ></div>
@@ -294,6 +294,34 @@
           <div class="chart-canvas-wrap">
             <canvas id="techStackChart"></canvas>
           </div>
+        </div>
+      </div>
+
+      <!-- Top Mentors Leaderboard (ranked by experience & tier) -->
+      <div class="leaderboard-card">
+        <div class="leaderboard-header">
+          <div>
+            <h3 class="chart-title" style="margin-bottom: 0.15rem;">Top Mentors Leaderboard</h3>
+            <p class="section-subtitle">
+              Available alumni mentors ranked by industry experience and card tier.
+            </p>
+          </div>
+        </div>
+
+        <div class="leaderboard-table-wrap">
+          <table class="leaderboard-table">
+            <thead>
+              <tr>
+                <th scope="col">Rank</th>
+                <th scope="col">Mentor</th>
+                <th scope="col">Company</th>
+                <th scope="col">Experience</th>
+                <th scope="col">Tier</th>
+                <th scope="col" class="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="mentorLeaderboardBody"></tbody>
+          </table>
         </div>
       </div>
     </section>

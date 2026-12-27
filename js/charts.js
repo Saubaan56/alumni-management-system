@@ -96,6 +96,9 @@ function renderAnalyticsDashboard(alumniList, bookmarks, requests) {
   if (kpiBookmarked) kpiBookmarked.textContent = stats.bookmarkedCount;
   if (kpiRequests) kpiRequests.textContent = stats.requestsCount;
 
+  // 2. Render Top Mentors Leaderboard (works even if Chart.js CDN is offline)
+  renderMentorLeaderboard(alumniList);
+
   // Guard in case Chart.js CDN failed to load (e.g., offline mode)
   if (typeof Chart === "undefined") {
     console.warn("Chart.js library not loaded. Skipping chart rendering.");
@@ -104,6 +107,75 @@ function renderAnalyticsDashboard(alumniList, bookmarks, requests) {
 
   renderGradYearChart(alumniList);
   renderTechStackChart(alumniList);
+}
+
+/**
+ * Renders the "Top Mentors Leaderboard" table inside the Analytics Dashboard.
+ * Ranks available mentors by experience (descending) and card tier.
+ *
+ * @param {Array<Object>} alumniList
+ */
+function renderMentorLeaderboard(alumniList) {
+  const tbody = document.getElementById("mentorLeaderboardBody");
+  if (!tbody) return;
+
+  const availableMentors = alumniList
+    .filter((person) => person.availableForMentorship)
+    .sort((a, b) => {
+      if (b.experienceYears !== a.experienceYears) {
+        return b.experienceYears - a.experienceYears;
+      }
+      if (a.graduationYear !== b.graduationYear) {
+        return a.graduationYear - b.graduationYear;
+      }
+      return a.name.localeCompare(b.name);
+    })
+    .slice(0, 8);
+
+  if (availableMentors.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">
+          No mentors are currently marked as available.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = availableMentors
+    .map((mentor, index) => {
+      const rank = index + 1;
+      const tier = getAlumniCardTier(mentor);
+      return `
+        <tr>
+          <td>
+            <span class="leaderboard-rank ${rank === 1 ? "top-1" : ""}">#${rank}</span>
+          </td>
+          <td>
+            <span class="leaderboard-mentor-name">${escapeHtml(mentor.name)}</span>
+            <span class="leaderboard-mentor-role">${escapeHtml(mentor.designation)}</span>
+          </td>
+          <td>${escapeHtml(mentor.company)}</td>
+          <td><strong>${escapeHtml(mentor.experienceYears)} yrs</strong></td>
+          <td>
+            <span class="tier-badge ${tier.className}">
+              <span aria-hidden="true">${tier.icon}</span> ${tier.label}
+            </span>
+          </td>
+          <td class="text-right">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              data-open-profile-id="${escapeHtml(mentor.id)}"
+            >
+              View Profile
+            </button>
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
 }
 
 /**

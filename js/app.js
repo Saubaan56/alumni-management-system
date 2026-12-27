@@ -60,10 +60,11 @@ const dom = {
   alumniGrid: document.getElementById("alumniGrid"),
   emptyState: document.getElementById("emptyState"),
 
-  // Requests view
+  // Requests & Dashboard Leaderboard
   requestsList: document.getElementById("requestsList"),
   requestsEmptyState: document.getElementById("requestsEmptyState"),
   goToDirectoryBtn: document.getElementById("goToDirectoryBtn"),
+  mentorLeaderboardBody: document.getElementById("mentorLeaderboardBody"),
 
   // Status banner, Excel controls & Theme toggle
   statusBanner: document.getElementById("statusBanner"),
@@ -164,17 +165,21 @@ function toggleTheme() {
 }
 
 /**
- * Displays a temporary feedback banner for user actions (Excel upload, requests, etc.).
+ * Displays a floating toast notification for instant user feedback
+ * (bookmarks, requests, Excel import, filter resets, etc.).
+ *
+ * @param {string} message
+ * @param {"success" | "error" | "info"} type
  */
 let bannerTimerId = null;
 function showStatusBanner(message, type = "success") {
   dom.statusBanner.textContent = message;
-  dom.statusBanner.className = `status-banner ${type}`;
+  dom.statusBanner.className = `toast-banner ${type}`;
 
   if (bannerTimerId) clearTimeout(bannerTimerId);
   bannerTimerId = setTimeout(() => {
     dom.statusBanner.classList.add("hidden");
-  }, 4500);
+  }, 3800);
 }
 
 /* ==========================================================================
@@ -459,7 +464,10 @@ function renderRequestsView() {
  * Toggles a bookmark for an alumni ID, persists to localStorage, and refreshes UI.
  */
 function toggleBookmark(alumniId) {
-  if (isBookmarked(alumniId)) {
+  const person = state.alumni.find((item) => item.id === alumniId);
+  const wasBookmarked = isBookmarked(alumniId);
+
+  if (wasBookmarked) {
     state.bookmarks = state.bookmarks.filter((id) => id !== alumniId);
   } else {
     state.bookmarks = [...state.bookmarks, alumniId];
@@ -467,6 +475,15 @@ function toggleBookmark(alumniId) {
 
   saveBookmarksToStorage(state.bookmarks);
   renderDirectory();
+
+  if (person) {
+    showStatusBanner(
+      wasBookmarked
+        ? `Removed ${person.name} from bookmarks.`
+        : `Bookmarked ${person.name}!`,
+      wasBookmarked ? "info" : "success"
+    );
+  }
 
   // Keep modal bookmark button in sync if the modal is currently open for this alumni
   if (state.activeModalAlumniId === alumniId) {
@@ -690,6 +707,57 @@ function resetAllFilters() {
   dom.availableOnlyBtn.setAttribute("aria-pressed", "false");
 
   renderDirectory();
+  showStatusBanner("All search and filter selections reset.", "info");
+}
+
+/* ==========================================================================
+   9b. INTERACTIVE 3D TRADING CARD TILT & GLARE
+   Uses event delegation on #alumniGrid so newly rendered cards work
+   automatically without attaching/leaking per-card event listeners.
+   ========================================================================== */
+let activeTiltCard = null;
+const prefersReducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+/**
+ * Resets transform and glare state on a previously tilted trading card.
+ */
+function resetCardTilt(card) {
+  if (!card) return;
+  card.classList.remove("tilting");
+  card.style.transform = "";
+  card.style.removeProperty("--glare-x");
+  card.style.removeProperty("--glare-y");
+}
+
+/**
+ * Computes a gentle 3D perspective tilt (±6 deg) and cursor glare position
+ * based on pointer coordinates inside the hovered `.trading-card`.
+ */
+function handleGridMouseMove(event) {
+  // Respect OS-level reduced motion accessibility preference
+  if (prefersReducedMotionQuery.matches) return;
+
+  const card = event.target.closest(".trading-card");
+  if (card !== activeTiltCard) {
+    resetCardTilt(activeTiltCard);
+    activeTiltCard = card;
+  }
+
+  if (!card) return;
+
+  const rect = card.getBoundingClientRect();
+  const relX = (event.clientX - rect.left) / rect.width;  // 0.0 -> 1.0
+  const relY = (event.clientY - rect.top) / rect.height;  // 0.0 -> 1.0
+
+  // Map cursor offset to a subtle ±6 degree rotation around X and Y axes
+  const maxTiltDeg = 6;
+  const rotateY = (relX - 0.5) * (maxTiltDeg * 2);
+  const rotateX = (0.5 - relY) * (maxTiltDeg * 2);
+
+  card.classList.add("tilting");
+  card.style.transform = `perspective(900px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) translateY(-6px)`;
+  card.style.setProperty("--glare-x", `${(relX * 100).toFixed(1)}%`);
+  card.style.setProperty("--glare-y", `${(relY * 100).toFixed(1)}%`);
 }
 
 /**
@@ -825,6 +893,23 @@ function bindEvents() {
       }
     }
   });
+
+  // Interactive 3D tilt & glare on trading cards (event delegation)
+  dom.alumniGrid.addEventListener("mousemove", handleGridMouseMove);
+  dom.alumniGrid.addEventListener("mouseleave", () => {
+    resetCardTilt(activeTiltCard);
+    activeTiltCard = null;
+  });
+
+  // Open profile modal directly from the Top Mentors Leaderboard in Dashboard
+  if (dom.mentorLeaderboardBody) {
+    dom.mentorLeaderboardBody.addEventListener("click", (e) => {
+      const profileBtn = e.target.closest("[data-open-profile-id]");
+      if (profileBtn) {
+        openProfileModal(profileBtn.dataset.openProfileId);
+      }
+    });
+  }
 
   // Event Delegation on My Requests list for withdrawing requests
   dom.requestsList.addEventListener("click", (e) => {
