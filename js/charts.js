@@ -15,6 +15,23 @@ let gradYearChartInstance = null;
 let techStackChartInstance = null;
 
 /**
+ * Returns theme-aware Chart.js palette colors so axes, gridlines, and bars
+ * remain crisp and accessible in both Light Mode and Dark Mode.
+ *
+ * @returns {Object}
+ */
+function getChartThemeColors() {
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  return {
+    tickPrimary: isDark ? "#f3f4f6" : "#111827",
+    tickSecondary: isDark ? "#94a3b8" : "#6b7280",
+    gridLine: isDark ? "#243044" : "#e5e7eb",
+    indigoBar: isDark ? "#818cf8" : "#4f46e5",
+    emeraldBar: isDark ? "#34d399" : "#059669"
+  };
+}
+
+/**
  * Computes summary KPI statistics from the alumni array, bookmarks, and requests.
  *
  * @param {Array<Object>} alumniList
@@ -112,6 +129,8 @@ function renderGradYearChart(alumniList) {
     gradYearChartInstance.destroy();
   }
 
+  const colors = getChartThemeColors();
+
   gradYearChartInstance = new Chart(canvas, {
     type: "bar",
     data: {
@@ -120,7 +139,7 @@ function renderGradYearChart(alumniList) {
         {
           label: "Alumni Count",
           data: counts,
-          backgroundColor: "#4f46e5",
+          backgroundColor: colors.indigoBar,
           borderRadius: 6,
           maxBarThickness: 42
         }
@@ -138,14 +157,14 @@ function renderGradYearChart(alumniList) {
           ticks: {
             stepSize: 1,
             precision: 0,
-            color: "#6b7280"
+            color: colors.tickSecondary
           },
           grid: {
-            color: "#e5e7eb"
+            color: colors.gridLine
           }
         },
         x: {
-          ticks: { color: "#4b5563" },
+          ticks: { color: colors.tickPrimary },
           grid: { display: false }
         }
       }
@@ -182,6 +201,8 @@ function renderTechStackChart(alumniList) {
     techStackChartInstance.destroy();
   }
 
+  const colors = getChartThemeColors();
+
   techStackChartInstance = new Chart(canvas, {
     type: "bar",
     data: {
@@ -190,7 +211,7 @@ function renderTechStackChart(alumniList) {
         {
           label: "Alumni with Skill",
           data: values,
-          backgroundColor: "#059669",
+          backgroundColor: colors.emeraldBar,
           borderRadius: 6,
           maxBarThickness: 28
         }
@@ -209,14 +230,14 @@ function renderTechStackChart(alumniList) {
           ticks: {
             stepSize: 1,
             precision: 0,
-            color: "#6b7280"
+            color: colors.tickSecondary
           },
           grid: {
-            color: "#e5e7eb"
+            color: colors.gridLine
           }
         },
         y: {
-          ticks: { color: "#111827" },
+          ticks: { color: colors.tickPrimary },
           grid: { display: false }
         }
       }

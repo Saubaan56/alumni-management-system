@@ -34,6 +34,21 @@
   --card-frame-bg: #ffffff;
   --card-header-bg: #111827;
   --card-header-text: #ffffff;
+  --card-showcase-bg: linear-gradient(135deg, #f3f4f6 0%, #eef2ff 100%);
+
+  /* Card Tier Accent Tokens (Level 3 — Extra Features) */
+  --tier-silver-border: #cbd5e1;
+  --tier-silver-bg: #f1f5f9;
+  --tier-silver-text: #334155;
+
+  --tier-gold-border: #eab308;
+  --tier-gold-bg: #fefce8;
+  --tier-gold-text: #854d0e;
+
+  --tier-prismatic-border: #6366f1;
+  --tier-prismatic-bg: #eef2ff;
+  --tier-prismatic-text: #3730a3;
+  --tier-prismatic-header: linear-gradient(135deg, #1e1b4b 0%, #4338ca 55%, #0ea5e9 100%);
 
   /* Elevation & Shape */
   --radius-sm: 6px;
@@ -46,6 +61,77 @@
   /* Typography */
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --transition-fast: 160ms ease;
+}
+
+/* --------------------------------------------------------------------------
+   1b. Dark Mode Theme Overrides (Level 3 — Extra Features)
+   Applied by setting <html data-theme="dark"> in js/app.js.
+   Because all components reference CSS variables, flipping :root tokens
+   updates the entire UI cleanly with zero duplicate layout rules.
+   -------------------------------------------------------------------------- */
+[data-theme="dark"] {
+  --bg-page: #0b0f17;
+  --bg-surface: #131926;
+  --bg-subtle: #1c2436;
+  --text-primary: #f3f4f6;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --border-color: #243044;
+  --border-strong: #334155;
+
+  --accent-primary: #818cf8;
+  --accent-primary-hover: #6366f1;
+  --accent-soft: rgba(129, 140, 248, 0.16);
+  --accent-emerald: #34d399;
+  --accent-emerald-soft: rgba(52, 211, 153, 0.14);
+  --accent-danger: #f87171;
+  --accent-danger-soft: rgba(248, 113, 113, 0.14);
+  --accent-amber: #fbbf24;
+  --accent-amber-soft: rgba(251, 191, 36, 0.14);
+
+  --card-frame-bg: #131926;
+  --card-header-bg: #0f172a;
+  --card-header-text: #f8fafc;
+  --card-showcase-bg: linear-gradient(135deg, #161f30 0%, #1e1b4b 100%);
+
+  --tier-silver-border: #475569;
+  --tier-silver-bg: rgba(148, 163, 184, 0.14);
+  --tier-silver-text: #cbd5e1;
+
+  --tier-gold-border: #ca8a04;
+  --tier-gold-bg: rgba(234, 179, 8, 0.14);
+  --tier-gold-text: #fde047;
+
+  --tier-prismatic-border: #818cf8;
+  --tier-prismatic-bg: rgba(129, 140, 248, 0.18);
+  --tier-prismatic-text: #c7d2fe;
+  --tier-prismatic-header: linear-gradient(135deg, #312e81 0%, #4f46e5 55%, #0284c7 100%);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-hover: 0 18px 36px rgba(0, 0, 0, 0.6);
+}
+
+[data-theme="dark"] .status-banner.success {
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+[data-theme="dark"] .status-banner.error {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+[data-theme="dark"] .availability-pill.available {
+  color: #6ee7b7;
+}
+
+[data-theme="dark"] .btn-primary {
+  color: #0b0f17;
+}
+
+[data-theme="dark"] .btn-danger-outline {
+  border-color: rgba(248, 113, 113, 0.4);
 }
 
 /* --------------------------------------------------------------------------
@@ -549,12 +635,74 @@ body {
 
 /* Card Showcase Window (Avatar Emblem + Company/Role) */
 .card-showcase {
-  background: linear-gradient(135deg, #f3f4f6 0%, #eef2ff 100%);
+  background: var(--card-showcase-bg);
   padding: 1.15rem 1rem;
   display: flex;
   align-items: center;
   gap: 0.9rem;
   border-bottom: 1px solid var(--border-color);
+}
+
+/* --------------------------------------------------------------------------
+   6b. Dynamic Pokémon-Style Card Tiers (Level 3 — Extra Features)
+   - Silver (Rising): < 5 yrs experience
+   - Gold (Senior): 5+ yrs experience
+   - Prismatic (Principal Mentor): 6+ yrs experience & Available for Mentorship
+   -------------------------------------------------------------------------- */
+.trading-card.tier-silver {
+  border-color: var(--tier-silver-border);
+}
+
+.trading-card.tier-gold {
+  border-color: var(--tier-gold-border);
+  box-shadow: 0 2px 10px rgba(234, 179, 8, 0.12);
+}
+
+.trading-card.tier-prismatic {
+  border-color: var(--tier-prismatic-border);
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.18);
+}
+
+.trading-card.tier-prismatic .card-top-bar {
+  background: var(--tier-prismatic-header);
+}
+
+.card-badges-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.tier-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+}
+
+.tier-badge.tier-silver {
+  background-color: var(--tier-silver-bg);
+  color: var(--tier-silver-text);
+  border: 1px solid var(--tier-silver-border);
+}
+
+.tier-badge.tier-gold {
+  background-color: var(--tier-gold-bg);
+  color: var(--tier-gold-text);
+  border: 1px solid var(--tier-gold-border);
+}
+
+.tier-badge.tier-prismatic {
+  background-color: var(--tier-prismatic-bg);
+  color: var(--tier-prismatic-text);
+  border: 1px solid var(--tier-prismatic-border);
 }
 
 .card-avatar {

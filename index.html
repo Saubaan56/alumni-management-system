@@ -54,8 +54,20 @@
         </div>
       </div>
 
-      <!-- Excel Upload & Sample Download Actions -->
+      <!-- Excel Upload, Sample Download & Dark Mode Toggle -->
       <div class="header-actions">
+        <button
+          type="button"
+          id="themeToggleBtn"
+          class="btn btn-secondary"
+          aria-pressed="false"
+          aria-label="Toggle dark mode"
+          title="Switch between light and dark mode"
+        >
+          <span id="themeToggleIcon" aria-hidden="true">🌙</span>
+          <span id="themeToggleText">Dark</span>
+        </button>
+
         <button
           type="button"
           id="downloadSampleBtn"
@@ -321,7 +333,7 @@
        ========================================================= -->
   <footer class="site-footer">
     <div class="container footer-inner">
-      <p>AMS — Alumni Management System &middot; Frontend Development Capstone (MVP 2)</p>
+      <p>AMS — Alumni Management System &middot; Frontend Development Capstone</p>
       <p>Built with Semantic HTML5, CSS3, Vanilla JS, SheetJS &amp; Chart.js</p>
     </div>
   </footer>

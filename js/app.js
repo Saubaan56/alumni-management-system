@@ -20,6 +20,7 @@ const state = {
   alumni: [],
   bookmarks: [], // Array of bookmarked alumni IDs
   requests: [],  // Array of mentorship/referral request objects
+  theme: "light", // "light" | "dark" (Level 3 — Extra Features)
   activeTab: "directory", // "directory" | "dashboard" | "requests"
   activeModalAlumniId: null,
   filters: {
@@ -64,10 +65,13 @@ const dom = {
   requestsEmptyState: document.getElementById("requestsEmptyState"),
   goToDirectoryBtn: document.getElementById("goToDirectoryBtn"),
 
-  // Status banner & Excel controls
+  // Status banner, Excel controls & Theme toggle
   statusBanner: document.getElementById("statusBanner"),
   excelFileInput: document.getElementById("excelFileInput"),
   downloadSampleBtn: document.getElementById("downloadSampleBtn"),
+  themeToggleBtn: document.getElementById("themeToggleBtn"),
+  themeToggleIcon: document.getElementById("themeToggleIcon"),
+  themeToggleText: document.getElementById("themeToggleText"),
 
   // Profile modal
   profileModal: document.getElementById("profileModal"),
@@ -106,6 +110,57 @@ function getInitials(name) {
  */
 function isBookmarked(alumniId) {
   return state.bookmarks.includes(alumniId);
+}
+
+/**
+ * Dynamically computes a Pokémon-inspired card rarity tier based on
+ * experience years and mentorship availability (Level 3 — Extra Feature).
+ *
+ * - Prismatic (Principal Mentor): 6+ yrs exp AND available for mentorship
+ * - Gold (Senior):                5+ yrs exp
+ * - Silver (Rising):              < 5 yrs exp
+ *
+ * @param {Object} alumni
+ * @returns {{ className: string, label: string, icon: string }}
+ */
+function getAlumniCardTier(alumni) {
+  if (alumni.experienceYears >= 6 && alumni.availableForMentorship) {
+    return { className: "tier-prismatic", label: "Principal Mentor", icon: "✦" };
+  }
+  if (alumni.experienceYears >= 5) {
+    return { className: "tier-gold", label: "Senior", icon: "★" };
+  }
+  return { className: "tier-silver", label: "Rising", icon: "◆" };
+}
+
+/**
+ * Applies the selected theme ("light" | "dark") to the root <html> element,
+ * updates the header toggle button, and re-renders Chart.js if on Dashboard.
+ *
+ * @param {"light" | "dark"} theme
+ */
+function applyTheme(theme) {
+  state.theme = theme;
+  document.documentElement.setAttribute("data-theme", theme);
+
+  const isDark = theme === "dark";
+  dom.themeToggleBtn.setAttribute("aria-pressed", String(isDark));
+  dom.themeToggleIcon.textContent = isDark ? "☀️" : "🌙";
+  dom.themeToggleText.textContent = isDark ? "Light" : "Dark";
+
+  // Keep Chart.js axis & gridline colors synced if Dashboard is currently open
+  if (state.activeTab === "dashboard") {
+    renderAnalyticsDashboard(state.alumni, state.bookmarks, state.requests);
+  }
+}
+
+/**
+ * Toggles between Light Mode and Dark Mode and persists the choice.
+ */
+function toggleTheme() {
+  const nextTheme = state.theme === "dark" ? "light" : "dark";
+  applyTheme(nextTheme);
+  saveThemeToStorage(nextTheme);
 }
 
 /**
@@ -260,6 +315,7 @@ function createTradingCardHTML(alumni) {
   const visibleTags = alumni.techStack.slice(0, 4);
   const extraCount = alumni.techStack.length - visibleTags.length;
   const bookmarked = isBookmarked(alumni.id);
+  const tier = getAlumniCardTier(alumni);
 
   const tagsMarkup = visibleTags
     .map((skill) => `<span class="tech-tag">${escapeHtml(skill)}</span>`)
@@ -272,7 +328,7 @@ function createTradingCardHTML(alumni) {
 
   return `
     <article
-      class="trading-card"
+      class="trading-card ${tier.className}"
       data-id="${escapeHtml(alumni.id)}"
       tabindex="0"
       role="button"
@@ -304,10 +360,15 @@ function createTradingCardHTML(alumni) {
       </div>
 
       <div class="card-body">
-        <span class="availability-pill ${availClass}">
-          <span class="status-dot ${availClass}" aria-hidden="true"></span>
-          ${availLabel}
-        </span>
+        <div class="card-badges-row">
+          <span class="availability-pill ${availClass}">
+            <span class="status-dot ${availClass}" aria-hidden="true"></span>
+            ${availLabel}
+          </span>
+          <span class="tier-badge ${tier.className}">
+            <span aria-hidden="true">${tier.icon}</span> ${tier.label}
+          </span>
+        </div>
 
         <span class="card-section-label">Tech Stack</span>
         <div class="tech-tags">
@@ -474,6 +535,7 @@ function openProfileModal(alumniId) {
 
   state.activeModalAlumniId = alumniId;
   const bookmarked = isBookmarked(person.id);
+  const tier = getAlumniCardTier(person);
   const availClass = person.availableForMentorship ? "available" : "busy";
   const availLabel = person.availableForMentorship ? "Available for Mentorship" : "Currently Busy";
 
@@ -513,10 +575,13 @@ function openProfileModal(alumniId) {
         </div>
       </div>
 
-      <div>
+      <div class="card-badges-row">
         <span class="availability-pill ${availClass}">
           <span class="status-dot ${availClass}" aria-hidden="true"></span>
           ${availLabel}
+        </span>
+        <span class="tier-badge ${tier.className}">
+          <span aria-hidden="true">${tier.icon}</span> ${tier.label} Tier
         </span>
       </div>
 
@@ -731,9 +796,10 @@ function bindEvents() {
   dom.resetFiltersBtn.addEventListener("click", resetAllFilters);
   dom.emptyResetBtn.addEventListener("click", resetAllFilters);
 
-  // Excel upload & sample template download
+  // Excel upload, sample template download & Dark Mode toggle
   dom.excelFileInput.addEventListener("change", handleExcelUpload);
   dom.downloadSampleBtn.addEventListener("click", downloadSampleExcelTemplate);
+  dom.themeToggleBtn.addEventListener("click", toggleTheme);
 
   // Event Delegation on the card grid: handle bookmark clicks separately from card clicks
   dom.alumniGrid.addEventListener("click", (e) => {
@@ -811,6 +877,9 @@ function initApp() {
   state.alumni = loadAlumniFromStorage();
   state.bookmarks = loadBookmarksFromStorage();
   state.requests = loadRequestsFromStorage();
+
+  // Apply persisted Light/Dark theme before rendering UI
+  applyTheme(loadThemeFromStorage());
 
   populateFilterDropdowns();
   renderDirectory();

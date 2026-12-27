@@ -13,7 +13,8 @@
 const STORAGE_KEYS = {
   ALUMNI: "ams_alumni_list_v1",
   BOOKMARKS: "ams_bookmarks_v1",
-  REQUESTS: "ams_requests_v1"
+  REQUESTS: "ams_requests_v1",
+  THEME: "ams_theme_v1"
 };
 
 /**
@@ -130,5 +131,36 @@ function saveRequestsToStorage(requestsList) {
     localStorage.setItem(STORAGE_KEYS.REQUESTS, JSON.stringify(requestsList));
   } catch (error) {
     console.error("Failed to save requests to localStorage:", error);
+  }
+}
+
+/**
+ * Loads the user's preferred theme ("light" | "dark") from localStorage.
+ * Defaults to "light" if not previously set.
+ *
+ * @returns {"light" | "dark"}
+ */
+function loadThemeFromStorage() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+    if (saved === "dark" || saved === "light") {
+      return saved;
+    }
+  } catch (error) {
+    console.warn("Could not read theme from localStorage:", error);
+  }
+  return "light";
+}
+
+/**
+ * Persists the user's selected theme ("light" | "dark") into localStorage.
+ *
+ * @param {"light" | "dark"} theme
+ */
+function saveThemeToStorage(theme) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.THEME, theme);
+  } catch (error) {
+    console.error("Failed to save theme to localStorage:", error);
   }
 }
