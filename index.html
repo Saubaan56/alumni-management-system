@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AMS — Alumni Management System</title>
+  <meta
+    name="description"
+    content="Centralised Alumni Directory with interactive trading cards, Excel import, and instant filtering."
+  />
+
+  <!-- Clean, modern sans-serif font (Inter) with system font fallback -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Main stylesheet -->
+  <link rel="stylesheet" href="css/style.css" />
+
+  <!-- SheetJS CDN: Used for reading uploaded Excel/CSV files and generating a sample .xlsx file -->
+  <script
+    src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"
+    defer
+  ></script>
+
+  <!-- Modular Vanilla JS scripts (loaded in dependency order with defer) -->
+  <script src="js/data.js" defer></script>
+  <script src="js/storage.js" defer></script>
+  <script src="js/excel.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <!-- =========================================================
+       TOP NAVIGATION HEADER
+       Semantic <header> containing branding and Excel actions
+       ========================================================= -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">AMS</span>
+        <div>
+          <h1 class="brand-title">Alumni Directory</h1>
+          <p class="brand-subtitle">Discover seniors, explore careers &amp; connect</p>
+        </div>
+      </div>
+
+      <!-- Excel Upload & Sample Download Actions -->
+      <div class="header-actions">
+        <button
+          type="button"
+          id="downloadSampleBtn"
+          class="btn btn-secondary"
+          title="Download a sample Excel file to test uploading"
+        >
+          <span aria-hidden="true">↓</span> Sample Excel
+        </button>
+
+        <!-- Hidden file input triggered cleanly by the styled label/button -->
+        <label for="excelFileInput" class="btn btn-primary" role="button" tabindex="0">
+          <span aria-hidden="true">↑</span> Upload Excel
+        </label>
+        <input
+          type="file"
+          id="excelFileInput"
+          accept=".xlsx,.xls,.csv"
+          class="sr-only"
+          aria-label="Upload alumni Excel or CSV file"
+        />
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       MAIN CONTENT AREA
+       ========================================================= -->
+  <main class="container main-content">
+    <!-- Toast Notification Banner (hidden until an event like Excel upload occurs) -->
+    <div
+      id="statusBanner"
+      class="status-banner hidden"
+      role="status"
+      aria-live="polite"
+    ></div>
+
+    <!-- =======================================================
+         SEARCH & FILTER CONTROLS
+         ======================================================= -->
+    <section class="controls-panel" aria-label="Search and filter alumni">
+      <div class="controls-grid">
+        <!-- Live text search by Name or Company -->
+        <div class="control-group control-search">
+          <label for="searchInput" class="control-label">Search Alumni</label>
+          <input
+            type="search"
+            id="searchInput"
+            class="control-input"
+            placeholder="Search by name, company, or role..."
+            autocomplete="off"
+          />
+        </div>
+
+        <!-- Company Dropdown (populated dynamically from dataset) -->
+        <div class="control-group">
+          <label for="companyFilter" class="control-label">Company</label>
+          <select id="companyFilter" class="control-select">
+            <option value="">All Companies</option>
+          </select>
+        </div>
+
+        <!-- Graduation Year Dropdown (populated dynamically from dataset) -->
+        <div class="control-group">
+          <label for="yearFilter" class="control-label">Graduation Year</label>
+          <select id="yearFilter" class="control-select">
+            <option value="">All Years</option>
+          </select>
+        </div>
+
+        <!-- Tech Stack Dropdown (populated dynamically from dataset) -->
+        <div class="control-group">
+          <label for="techFilter" class="control-label">Tech Stack</label>
+          <select id="techFilter" class="control-select">
+            <option value="">All Tech Stacks</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Results Summary Bar + Reset Button -->
+      <div class="controls-footer">
+        <p id="resultsCount" class="results-count">Showing 0 alumni</p>
+        <button type="button" id="resetFiltersBtn" class="btn btn-ghost">
+          Reset Filters
+        </button>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         ALUMNI TRADING CARDS GRID
+         Cards are dynamically created and injected by js/app.js
+         ======================================================= -->
+    <section aria-label="Alumni trading cards">
+      <div id="alumniGrid" class="alumni-grid"></div>
+
+      <!-- Empty State (shown when no alumni match active filters) -->
+      <div id="emptyState" class="empty-state hidden">
+        <p class="empty-state-icon" aria-hidden="true">🔎</p>
+        <h2 class="empty-state-title">No matching alumni found</h2>
+        <p class="empty-state-text">
+          Try clearing one of your filters or searching with a different keyword.
+        </p>
+        <button type="button" id="emptyResetBtn" class="btn btn-secondary">
+          Clear All Filters
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       FOOTER
+       ========================================================= -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>AMS — Alumni Management System &middot; Frontend Development Capstone (MVP 1)</p>
+      <p>Built with Semantic HTML5, CSS3, Vanilla JS &amp; SheetJS</p>
+    </div>
+  </footer>
+
+  <!-- =========================================================
+       DETAILED ALUMNI PROFILE MODAL
+       Opens when a user clicks any alumni trading card
+       ========================================================= -->
+  <div
+    id="profileModal"
+    class="modal-overlay hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modalAlumniName"
+  >
+    <div class="modal-dialog">
+      <button
+        type="button"
+        id="closeModalBtn"
+        class="modal-close"
+        aria-label="Close profile modal"
+      >
+        &times;
+      </button>
+
+      <!-- Modal content is populated dynamically in js/app.js -->
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+</body>
+</html>
