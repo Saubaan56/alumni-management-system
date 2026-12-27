@@ -28,6 +28,7 @@ const state = {
     company: "",
     year: "",
     tech: "",
+    matchedStacks: [], // Populated when user explores 2–3 skills from Home's "Match My Stack"
     sortBy: "default",
     bookmarkedOnly: false,
     availableOnly: false
@@ -40,6 +41,7 @@ const state = {
 const dom = {
   // Navigation tabs, brand logo & view panels
   brandHomeBtn: document.getElementById("brandHomeBtn"),
+  headerEnterDirBtn: document.getElementById("headerEnterDirBtn"),
   navTabs: document.querySelectorAll(".nav-tab"),
   requestsTabBadge: document.getElementById("requestsTabBadge"),
   landingView: document.getElementById("landingView"),
@@ -51,6 +53,10 @@ const dom = {
   heroExploreBtn: document.getElementById("heroExploreBtn"),
   heroDashboardBtn: document.getElementById("heroDashboardBtn"),
   heroCardStack: document.getElementById("heroCardStack"),
+  companyMarqueeTrack: document.getElementById("companyMarqueeTrack"),
+  stackMatcherPills: document.getElementById("stackMatcherPills"),
+  exploreMatchesBtn: document.getElementById("exploreMatchesBtn"),
+  clearMatcherBtn: document.getElementById("clearMatcherBtn"),
   bentoGrid: document.getElementById("bentoGrid"),
 
   // Directory search, filter, sort & quick toggles
@@ -62,6 +68,8 @@ const dom = {
   bookmarkedOnlyBtn: document.getElementById("bookmarkedOnlyBtn"),
   bookmarkCountLabel: document.getElementById("bookmarkCountLabel"),
   availableOnlyBtn: document.getElementById("availableOnlyBtn"),
+  activeStackChip: document.getElementById("activeStackChip"),
+  activeStackChipText: document.getElementById("activeStackChipText"),
   resetFiltersBtn: document.getElementById("resetFiltersBtn"),
   emptyResetBtn: document.getElementById("emptyResetBtn"),
   resultsCount: document.getElementById("resultsCount"),
@@ -202,6 +210,9 @@ function showStatusBanner(message, type = "success") {
 function switchTab(tabName) {
   state.activeTab = tabName;
 
+  // Toggle immersive landing chrome (hides app tabs & Excel toolbar on Home)
+  document.body.classList.toggle("landing-mode", tabName === "home");
+
   dom.navTabs.forEach((btn) => {
     const isActive = btn.dataset.tab === tabName;
     btn.classList.toggle("active", isActive);
@@ -276,7 +287,15 @@ function renderSelectOptions(selectEl, defaultLabel, items, selectedValue) {
  */
 function getFilteredAndSortedAlumni() {
   const query = state.filters.search.trim().toLowerCase();
-  const { company, year, tech, sortBy, bookmarkedOnly, availableOnly } = state.filters;
+  const {
+    company,
+    year,
+    tech,
+    matchedStacks,
+    sortBy,
+    bookmarkedOnly,
+    availableOnly
+  } = state.filters;
 
   // Step 1: Filter
   const filtered = state.alumni.filter((person) => {
@@ -296,6 +315,12 @@ function getFilteredAndSortedAlumni() {
     if (company && person.company !== company) return false;
     if (year && String(person.graduationYear) !== year) return false;
     if (tech && !person.techStack.includes(tech)) return false;
+    if (
+      matchedStacks.length > 0 &&
+      !person.techStack.some((skill) => matchedStacks.includes(skill))
+    ) {
+      return false;
+    }
     if (bookmarkedOnly && !isBookmarked(person.id)) return false;
     if (availableOnly && !person.availableForMentorship) return false;
 
@@ -312,6 +337,13 @@ function getFilteredAndSortedAlumni() {
     sorted.sort((a, b) => a.graduationYear - b.graduationYear);
   } else if (sortBy === "company-asc") {
     sorted.sort((a, b) => a.company.localeCompare(b.company));
+  } else if (matchedStacks.length > 0) {
+    // When viewing "Match My Stack" results in default order, surface strongest matches first
+    sorted.sort((a, b) => {
+      const countA = a.techStack.filter((s) => matchedStacks.includes(s)).length;
+      const countB = b.techStack.filter((s) => matchedStacks.includes(s)).length;
+      return countB - countA || b.experienceYears - a.experienceYears;
+    });
   }
 
   return sorted;
@@ -412,6 +444,15 @@ function createTradingCardHTML(alumni) {
  */
 function renderDirectory() {
   updateCounters();
+
+  // Keep the removable multi-stack chip synced with state.filters.matchedStacks
+  if (dom.activeStackChip && dom.activeStackChipText) {
+    const hasMultiStack = state.filters.matchedStacks.length > 0;
+    dom.activeStackChip.classList.toggle("hidden", !hasMultiStack);
+    if (hasMultiStack) {
+      dom.activeStackChipText.textContent = `Matched Stack: ${state.filters.matchedStacks.join(", ")}`;
+    }
+  }
 
   const filtered = getFilteredAndSortedAlumni();
   const total = state.alumni.length;
@@ -706,12 +747,13 @@ function closeProfileModal() {
 /**
  * Resets all active search, dropdown, sort, and toggle filters back to default.
  */
-function resetAllFilters() {
+function resetAllFilters(silent = false) {
   state.filters = {
     search: "",
     company: "",
     year: "",
     tech: "",
+    matchedStacks: [],
     sortBy: "default",
     bookmarkedOnly: false,
     availableOnly: false
@@ -729,7 +771,9 @@ function resetAllFilters() {
   dom.availableOnlyBtn.setAttribute("aria-pressed", "false");
 
   renderDirectory();
-  showStatusBanner("All search and filter selections reset.", "info");
+  if (!silent) {
+    showStatusBanner("All search and filter selections reset.", "info");
+  }
 }
 
 /* ==========================================================================
@@ -846,15 +890,73 @@ function bindEvents() {
     dom.brandHomeBtn.addEventListener("click", () => switchTab("home"));
   }
 
+  if (dom.headerEnterDirBtn) {
+    dom.headerEnterDirBtn.addEventListener("click", () => switchTab("directory"));
+  }
+
   dom.goToDirectoryBtn.addEventListener("click", () => switchTab("directory"));
 
-  // Landing View CTAs, Featured Card Stack & Feature Bento Grid
+  // Landing View CTAs, Featured Card Stack, Marquee, Stack Matcher & Bento Grid
   if (dom.heroExploreBtn) {
     dom.heroExploreBtn.addEventListener("click", () => switchTab("directory"));
   }
 
   if (dom.heroDashboardBtn) {
     dom.heroDashboardBtn.addEventListener("click", () => switchTab("dashboard"));
+  }
+
+  // Clicking a company in the infinite marquee jumps straight to Directory filtered by it
+  if (dom.companyMarqueeTrack) {
+    dom.companyMarqueeTrack.addEventListener("click", (e) => {
+      const companyBtn = e.target.closest("[data-marquee-company]");
+      if (!companyBtn) return;
+
+      const selectedCompany = companyBtn.dataset.marqueeCompany;
+      resetAllFilters(true);
+      state.filters.company = selectedCompany;
+      dom.companyFilter.value = selectedCompany;
+      renderDirectory();
+      switchTab("directory");
+      showStatusBanner(`Showing alumni from ${selectedCompany}.`, "info");
+    });
+  }
+
+  // Interactive "Match My Stack" skill pills, Clear & Explore buttons
+  if (dom.stackMatcherPills) {
+    dom.stackMatcherPills.addEventListener("click", (e) => {
+      const pill = e.target.closest("[data-stack-pill]");
+      if (pill) {
+        toggleMatcherSkill(pill.dataset.stackPill, state.alumni);
+      }
+    });
+  }
+
+  if (dom.clearMatcherBtn) {
+    dom.clearMatcherBtn.addEventListener("click", () => {
+      landingState.selectedStacks = [];
+      renderStackMatcher(state.alumni);
+    });
+  }
+
+  if (dom.exploreMatchesBtn) {
+    dom.exploreMatchesBtn.addEventListener("click", () => {
+      const selected = [...landingState.selectedStacks];
+      if (!selected.length) return;
+
+      resetAllFilters(true);
+      if (selected.length === 1) {
+        // Single skill maps cleanly into the standard Tech Stack dropdown
+        state.filters.tech = selected[0];
+        dom.techFilter.value = selected[0];
+      } else {
+        // 2–3 skills use the multi-stack matcher filter + removable chip in Directory
+        state.filters.matchedStacks = selected;
+      }
+
+      renderDirectory();
+      switchTab("directory");
+      showStatusBanner(`Filtered directory by your stack: ${selected.join(", ")}.`, "success");
+    });
   }
 
   if (dom.heroCardStack) {
@@ -937,8 +1039,17 @@ function bindEvents() {
 
   dom.techFilter.addEventListener("change", (e) => {
     state.filters.tech = e.target.value;
+    if (e.target.value) state.filters.matchedStacks = [];
     renderDirectory();
   });
+
+  if (dom.activeStackChip) {
+    dom.activeStackChip.addEventListener("click", () => {
+      state.filters.matchedStacks = [];
+      renderDirectory();
+      showStatusBanner("Cleared matched stack filter.", "info");
+    });
+  }
 
   dom.sortSelect.addEventListener("change", (e) => {
     state.filters.sortBy = e.target.value;
@@ -960,8 +1071,8 @@ function bindEvents() {
     renderDirectory();
   });
 
-  dom.resetFiltersBtn.addEventListener("click", resetAllFilters);
-  dom.emptyResetBtn.addEventListener("click", resetAllFilters);
+  dom.resetFiltersBtn.addEventListener("click", () => resetAllFilters(false));
+  dom.emptyResetBtn.addEventListener("click", () => resetAllFilters(false));
 
   // Excel upload, sample template download & Dark Mode toggle
   dom.excelFileInput.addEventListener("change", handleExcelUpload);
@@ -1064,6 +1175,9 @@ function initApp() {
 
   // Apply persisted Light/Dark theme before rendering UI
   applyTheme(loadThemeFromStorage());
+
+  // Start in immersive Landing Mode on initial page load
+  document.body.classList.add("landing-mode");
 
   populateFilterDropdowns();
   renderDirectory();
