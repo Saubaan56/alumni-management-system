@@ -27,6 +27,8 @@
   --accent-emerald-soft: #ecfdf5;
   --accent-danger: #dc2626;
   --accent-danger-soft: #fef2f2;
+  --accent-amber: #d97706;
+  --accent-amber-soft: #fffbeb;
 
   /* Trading Card Frame Tokens */
   --card-frame-bg: #ffffff;
@@ -205,6 +207,77 @@ body {
   color: var(--text-primary);
 }
 
+.btn-danger-outline {
+  background-color: transparent;
+  color: var(--accent-danger);
+  border-color: #fecaca;
+}
+
+.btn-danger-outline:hover {
+  background-color: var(--accent-danger-soft);
+}
+
+/* --------------------------------------------------------------------------
+   3b. Navigation Tabs (Directory | Analytics Dashboard | My Requests)
+   -------------------------------------------------------------------------- */
+.nav-tabs-bar {
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-surface);
+}
+
+.nav-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  overflow-x: auto;
+}
+
+.nav-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.75rem 1rem;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.nav-tab:hover {
+  color: var(--text-primary);
+}
+
+.nav-tab.active {
+  color: var(--accent-primary);
+  border-bottom-color: var(--accent-primary);
+}
+
+.tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.nav-tab.active .tab-badge {
+  background-color: var(--accent-soft);
+  color: var(--accent-primary);
+}
+
 /* --------------------------------------------------------------------------
    4. Main Content & Status Banner
    -------------------------------------------------------------------------- */
@@ -249,8 +322,81 @@ body {
 
 .controls-grid {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr;
+  grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
   gap: 0.9rem;
+}
+
+/* Quick Filter Toggle Chips (MVP 2) */
+.quick-toggles {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-top: 0.95rem;
+}
+
+.toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.8rem;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background-color: var(--bg-page);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.toggle-chip:hover {
+  border-color: var(--accent-primary);
+  color: var(--text-primary);
+}
+
+.toggle-chip.active {
+  background-color: var(--accent-soft);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+/* Availability Status Indicator Dot & Pill */
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.status-dot.available {
+  background-color: var(--accent-emerald);
+}
+
+.status-dot.busy {
+  background-color: #9ca3af;
+}
+
+.availability-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.73rem;
+  font-weight: 600;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  width: fit-content;
+}
+
+.availability-pill.available {
+  background-color: var(--accent-emerald-soft);
+  color: #065f46;
+}
+
+.availability-pill.busy {
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
 }
 
 .control-group {
@@ -366,6 +512,39 @@ body {
   border-radius: 999px;
   background-color: rgba(255, 255, 255, 0.16);
   color: #ffffff;
+}
+
+.card-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.bookmark-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #d1d5db;
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+}
+
+.bookmark-btn:hover {
+  background-color: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+}
+
+.bookmark-btn.bookmarked {
+  background-color: rgba(251, 191, 36, 0.22);
+  color: #fbbf24;
 }
 
 /* Card Showcase Window (Avatar Emblem + Company/Role) */
@@ -638,10 +817,214 @@ body {
 .modal-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.75rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--border-color);
+}
+
+/* Mentorship / Referral Request Form inside Modal (MVP 2) */
+.request-box {
+  background-color: var(--bg-page);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.request-box-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.request-note {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.request-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.request-textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 0.6rem 0.75rem;
+  font-family: inherit;
+  font-size: 0.88rem;
+  color: var(--text-primary);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  resize: vertical;
+  outline: none;
+}
+
+.request-textarea:focus {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+}
+
+/* --------------------------------------------------------------------------
+   8b. Analytics Dashboard & My Requests View (MVP 2)
+   -------------------------------------------------------------------------- */
+.section-header {
+  margin-bottom: 1.35rem;
+}
+
+.section-title {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+.section-subtitle {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.kpi-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1.1rem 1.2rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.kpi-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.kpi-value {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.15;
+}
+
+.kpi-value-sm {
+  font-size: 1.15rem;
+}
+
+.accent-emerald {
+  color: var(--accent-emerald);
+}
+
+.accent-indigo {
+  color: var(--accent-primary);
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.25rem;
+}
+
+.chart-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.chart-title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+
+.chart-canvas-wrap {
+  position: relative;
+  height: 290px;
+  width: 100%;
+}
+
+/* My Requests List */
+.requests-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.request-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1.15rem 1.25rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.request-card-main {
+  flex: 1;
+  min-width: 240px;
+}
+
+.request-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.45rem;
+}
+
+.request-alumni-name {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.request-type-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background-color: var(--accent-soft);
+  color: var(--accent-primary);
+}
+
+.request-status-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background-color: var(--accent-amber-soft);
+  color: var(--accent-amber);
+}
+
+.request-message {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.45rem;
+}
+
+.request-date {
+  font-size: 0.76rem;
+  color: var(--text-muted);
 }
 
 /* --------------------------------------------------------------------------
@@ -666,12 +1049,15 @@ body {
 /* --------------------------------------------------------------------------
    10. Responsive Breakpoints
    -------------------------------------------------------------------------- */
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .controls-grid {
     grid-template-columns: 1fr 1fr;
   }
   .control-search {
     grid-column: 1 / -1;
+  }
+  .charts-grid {
+    grid-template-columns: 1fr;
   }
 }
 

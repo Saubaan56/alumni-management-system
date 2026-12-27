@@ -73,6 +73,14 @@ function normalizeExcelRow(rawRow, index) {
       `${designation} at ${company} (Class of ${graduationYear}). Open to connecting with juniors.`
   ).trim();
 
+  // Parse optional mentorship availability column (defaults to true if omitted)
+  const rawAvail = String(
+    normalized.mentorship || normalized.available || normalized.availableformentorship || "yes"
+  )
+    .trim()
+    .toLowerCase();
+  const availableForMentorship = !["no", "false", "0", "busy", "unavailable"].includes(rawAvail);
+
   return {
     id: `excel-${Date.now()}-${index}`,
     name,
@@ -83,6 +91,7 @@ function normalizeExcelRow(rawRow, index) {
     location,
     techStack: techStack.length > 0 ? techStack : ["Generalist"],
     linkedin,
+    availableForMentorship,
     bio
   };
 }
@@ -170,6 +179,7 @@ function downloadSampleExcelTemplate() {
       "Tech Stack": "JavaScript, HTML5, CSS3, Ember.js",
       LinkedIn: "https://www.linkedin.com/in/ishaan-chatterjee-dev",
       Location: "Chennai",
+      Mentorship: "Yes",
       Bio: "Builds customer support web apps at Freshworks. Happy to guide juniors on frontend projects."
     },
     {
@@ -180,6 +190,7 @@ function downloadSampleExcelTemplate() {
       "Tech Stack": "Node.js, React, Docker, Testing",
       LinkedIn: "https://www.linkedin.com/in/tanvi-joshi-bstack",
       Location: "Mumbai",
+      Mentorship: "No",
       Bio: "Works on cross-browser cloud testing infrastructure at BrowserStack."
     },
     {
@@ -190,6 +201,7 @@ function downloadSampleExcelTemplate() {
       "Tech Stack": "Java, Spring Boot, Kafka, MySQL",
       LinkedIn: "https://www.linkedin.com/in/devansh-patel-meesho",
       Location: "Bengaluru",
+      Mentorship: "Yes",
       Bio: "Focuses on high-scale e-commerce catalog services and mentoring students for SDE roles."
     }
   ];

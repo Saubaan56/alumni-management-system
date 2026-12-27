@@ -16,6 +16,7 @@
  *   location: string,
  *   techStack: string[],
  *   linkedin: string,
+ *   availableForMentorship: boolean,
  *   bio: string
  * }
  */
@@ -31,6 +32,7 @@ const DEFAULT_ALUMNI = [
     location: "Bengaluru",
     techStack: ["JavaScript", "TypeScript", "React", "Web Performance"],
     linkedin: "https://www.linkedin.com/in/aarav-sharma-dev",
+    availableForMentorship: true,
     bio: "Leads checkout UI performance at Razorpay. Happy to review frontend portfolios and help juniors prepare for product-company interviews."
   },
   {
@@ -43,6 +45,7 @@ const DEFAULT_ALUMNI = [
     location: "Bengaluru",
     techStack: ["Java", "Go", "Distributed Systems", "Cloud"],
     linkedin: "https://www.linkedin.com/in/ananya-iyer-swe",
+    availableForMentorship: true,
     bio: "Works on Cloud storage infrastructure at Google Bengaluru. Passionate about DSA fundamentals, system design, and open-source contributions."
   },
   {
@@ -55,6 +58,7 @@ const DEFAULT_ALUMNI = [
     location: "Bengaluru",
     techStack: ["Go", "Node.js", "PostgreSQL", "Kafka"],
     linkedin: "https://www.linkedin.com/in/rohan-deshmukh-backend",
+    availableForMentorship: true,
     bio: "Builds real-time order tracking and delivery dispatch services at Swiggy. Enjoys mentoring students on backend architecture and internships."
   },
   {
@@ -67,6 +71,7 @@ const DEFAULT_ALUMNI = [
     location: "Bengaluru",
     techStack: ["CSS3", "JavaScript", "React", "Design Systems"],
     linkedin: "https://www.linkedin.com/in/priya-nair-ui",
+    availableForMentorship: false,
     bio: "Crafts high-polish micro-interactions and reusable component libraries at CRED. Loves talking about clean CSS architecture and accessibility."
   },
   {
@@ -79,6 +84,7 @@ const DEFAULT_ALUMNI = [
     location: "Hyderabad",
     techStack: ["C#", "TypeScript", "Azure", "SQL"],
     linkedin: "https://www.linkedin.com/in/siddharth-verma-msft",
+    availableForMentorship: true,
     bio: "Part of the Azure Developer Experience team in Hyderabad. Cracked off-campus placements in final year and loves sharing resume tips."
   },
   {
@@ -91,6 +97,7 @@ const DEFAULT_ALUMNI = [
     location: "Bengaluru",
     techStack: ["Go", "Vue.js", "PostgreSQL", "Linux"],
     linkedin: "https://www.linkedin.com/in/meera-krishnan-tech",
+    availableForMentorship: false,
     bio: "Builds low-latency trading tools and internal dashboards at Zerodha. Strong believer in keeping web stacks simple, fast, and maintainable."
   },
   {
@@ -103,6 +110,7 @@ const DEFAULT_ALUMNI = [
     location: "Bengaluru",
     techStack: ["Java", "Spring Boot", "Redis", "Docker"],
     linkedin: "https://www.linkedin.com/in/kabir-malhotra-flipkart",
+    availableForMentorship: true,
     bio: "Works on high-throughput search & catalogue services that handle Big Billion Days traffic spikes at Flipkart."
   },
   {
@@ -115,6 +123,7 @@ const DEFAULT_ALUMNI = [
     location: "Bengaluru",
     techStack: ["JavaScript", "TypeScript", "GraphQL", "HTML5"],
     linkedin: "https://www.linkedin.com/in/sneha-kulkarni-fe",
+    availableForMentorship: true,
     bio: "Contributes to Jira web workflows at Atlassian Bengaluru. Focused on state management, testing, and mentoring first-year web developers."
   },
   {
@@ -127,6 +136,7 @@ const DEFAULT_ALUMNI = [
     location: "Bengaluru",
     techStack: ["Python", "SQL", "Apache Spark", "Data Viz"],
     linkedin: "https://www.linkedin.com/in/vikram-rao-data",
+    availableForMentorship: false,
     bio: "Builds UPI transaction fraud detection pipelines and executive analytics dashboards at PhonePe."
   },
   {
@@ -139,6 +149,7 @@ const DEFAULT_ALUMNI = [
     location: "Bengaluru",
     techStack: ["Node.js", "REST APIs", "JavaScript", "Docker"],
     linkedin: "https://www.linkedin.com/in/diya-banerjee-api",
+    availableForMentorship: true,
     bio: "Helps developers master API testing and automation at Postman. Regularly speaks at college hackathons and tech communities."
   },
   {
@@ -151,6 +162,7 @@ const DEFAULT_ALUMNI = [
     location: "Gurugram",
     techStack: ["JavaScript", "React", "Node.js", "MongoDB"],
     linkedin: "https://www.linkedin.com/in/arjun-menon-zomato",
+    availableForMentorship: true,
     bio: "Recent graduate working on restaurant partner portals at Zomato. Happy to guide juniors on campus placements and capstone projects."
   },
   {
@@ -163,6 +175,7 @@ const DEFAULT_ALUMNI = [
     location: "Hyderabad",
     techStack: ["Java", "AWS", "Python", "System Design"],
     linkedin: "https://www.linkedin.com/in/neha-gupta-amazon",
+    availableForMentorship: true,
     bio: "Designs scalable inventory forecasting services at Amazon Hyderabad. Conducts mock interviews for pre-final and final-year students."
   }
 ];

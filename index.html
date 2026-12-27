@@ -6,7 +6,7 @@
   <title>AMS — Alumni Management System</title>
   <meta
     name="description"
-    content="Centralised Alumni Directory with interactive trading cards, Excel import, and instant filtering."
+    content="Centralised Alumni Directory with interactive trading cards, Excel import, mentorship requests, bookmarks, and Chart.js analytics."
   />
 
   <!-- Clean, modern sans-serif font (Inter) with system font fallback -->
@@ -26,10 +26,17 @@
     defer
   ></script>
 
+  <!-- Chart.js CDN: Used for rendering Alumni Statistics & Analytics Dashboard -->
+  <script
+    src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"
+    defer
+  ></script>
+
   <!-- Modular Vanilla JS scripts (loaded in dependency order with defer) -->
   <script src="js/data.js" defer></script>
   <script src="js/storage.js" defer></script>
   <script src="js/excel.js" defer></script>
+  <script src="js/charts.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
 <body>
@@ -43,7 +50,7 @@
         <span class="brand-badge" aria-hidden="true">AMS</span>
         <div>
           <h1 class="brand-title">Alumni Directory</h1>
-          <p class="brand-subtitle">Discover seniors, explore careers &amp; connect</p>
+          <p class="brand-subtitle">Discover seniors, request mentorship &amp; track insights</p>
         </div>
       </div>
 
@@ -71,13 +78,47 @@
         />
       </div>
     </div>
+
+    <!-- Primary View Navigation Tabs (Directory | Analytics Dashboard | My Requests) -->
+    <nav class="nav-tabs-bar" aria-label="Main sections">
+      <div class="container nav-tabs" role="tablist">
+        <button
+          type="button"
+          class="nav-tab active"
+          role="tab"
+          aria-selected="true"
+          data-tab="directory"
+        >
+          Directory
+        </button>
+        <button
+          type="button"
+          class="nav-tab"
+          role="tab"
+          aria-selected="false"
+          data-tab="dashboard"
+        >
+          Analytics Dashboard
+        </button>
+        <button
+          type="button"
+          class="nav-tab"
+          role="tab"
+          aria-selected="false"
+          data-tab="requests"
+        >
+          My Requests
+          <span id="requestsTabBadge" class="tab-badge">0</span>
+        </button>
+      </div>
+    </nav>
   </header>
 
   <!-- =========================================================
        MAIN CONTENT AREA
        ========================================================= -->
   <main class="container main-content">
-    <!-- Toast Notification Banner (hidden until an event like Excel upload occurs) -->
+    <!-- Toast Notification Banner (hidden until an event occurs) -->
     <div
       id="statusBanner"
       class="status-banner hidden"
@@ -86,72 +127,190 @@
     ></div>
 
     <!-- =======================================================
-         SEARCH & FILTER CONTROLS
+         VIEW 1: ALUMNI DIRECTORY (Search, Filters, Sort, Cards)
          ======================================================= -->
-    <section class="controls-panel" aria-label="Search and filter alumni">
-      <div class="controls-grid">
-        <!-- Live text search by Name or Company -->
-        <div class="control-group control-search">
-          <label for="searchInput" class="control-label">Search Alumni</label>
-          <input
-            type="search"
-            id="searchInput"
-            class="control-input"
-            placeholder="Search by name, company, or role..."
-            autocomplete="off"
-          />
+    <div id="directoryView" class="tab-panel">
+      <section class="controls-panel" aria-label="Search, filter, and sort alumni">
+        <div class="controls-grid">
+          <!-- Live text search by Name, Company, Role, or Tech -->
+          <div class="control-group control-search">
+            <label for="searchInput" class="control-label">Search Alumni</label>
+            <input
+              type="search"
+              id="searchInput"
+              class="control-input"
+              placeholder="Search by name, company, or role..."
+              autocomplete="off"
+            />
+          </div>
+
+          <!-- Company Dropdown -->
+          <div class="control-group">
+            <label for="companyFilter" class="control-label">Company</label>
+            <select id="companyFilter" class="control-select">
+              <option value="">All Companies</option>
+            </select>
+          </div>
+
+          <!-- Graduation Year Dropdown -->
+          <div class="control-group">
+            <label for="yearFilter" class="control-label">Graduation Year</label>
+            <select id="yearFilter" class="control-select">
+              <option value="">All Years</option>
+            </select>
+          </div>
+
+          <!-- Tech Stack Dropdown -->
+          <div class="control-group">
+            <label for="techFilter" class="control-label">Tech Stack</label>
+            <select id="techFilter" class="control-select">
+              <option value="">All Tech Stacks</option>
+            </select>
+          </div>
+
+          <!-- Sort Dropdown (MVP 2) -->
+          <div class="control-group">
+            <label for="sortSelect" class="control-label">Sort By</label>
+            <select id="sortSelect" class="control-select">
+              <option value="default">Default Order</option>
+              <option value="exp-desc">Experience: High &rarr; Low</option>
+              <option value="year-desc">Grad Year: Newest</option>
+              <option value="year-asc">Grad Year: Oldest</option>
+              <option value="company-asc">Company: A &rarr; Z</option>
+            </select>
+          </div>
         </div>
 
-        <!-- Company Dropdown (populated dynamically from dataset) -->
-        <div class="control-group">
-          <label for="companyFilter" class="control-label">Company</label>
-          <select id="companyFilter" class="control-select">
-            <option value="">All Companies</option>
-          </select>
+        <!-- Quick Filter Toggles (Bookmarked Only & Available Mentors Only) -->
+        <div class="quick-toggles">
+          <button
+            type="button"
+            id="bookmarkedOnlyBtn"
+            class="toggle-chip"
+            aria-pressed="false"
+          >
+            <span aria-hidden="true">★</span> Bookmarked Only (<span id="bookmarkCountLabel">0</span>)
+          </button>
+
+          <button
+            type="button"
+            id="availableOnlyBtn"
+            class="toggle-chip"
+            aria-pressed="false"
+          >
+            <span class="status-dot available" aria-hidden="true"></span> Available Mentors Only
+          </button>
         </div>
 
-        <!-- Graduation Year Dropdown (populated dynamically from dataset) -->
-        <div class="control-group">
-          <label for="yearFilter" class="control-label">Graduation Year</label>
-          <select id="yearFilter" class="control-select">
-            <option value="">All Years</option>
-          </select>
+        <!-- Results Summary Bar + Reset Button -->
+        <div class="controls-footer">
+          <p id="resultsCount" class="results-count">Showing 0 alumni</p>
+          <button type="button" id="resetFiltersBtn" class="btn btn-ghost">
+            Reset Filters
+          </button>
         </div>
+      </section>
 
-        <!-- Tech Stack Dropdown (populated dynamically from dataset) -->
-        <div class="control-group">
-          <label for="techFilter" class="control-label">Tech Stack</label>
-          <select id="techFilter" class="control-select">
-            <option value="">All Tech Stacks</option>
-          </select>
+      <!-- Alumni Trading Cards Grid -->
+      <section aria-label="Alumni trading cards">
+        <div id="alumniGrid" class="alumni-grid"></div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="empty-state hidden">
+          <p class="empty-state-icon" aria-hidden="true">🔎</p>
+          <h2 class="empty-state-title">No matching alumni found</h2>
+          <p class="empty-state-text">
+            Try clearing one of your filters or searching with a different keyword.
+          </p>
+          <button type="button" id="emptyResetBtn" class="btn btn-secondary">
+            Clear All Filters
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- =======================================================
+         VIEW 2: ALUMNI STATISTICS & ANALYTICS DASHBOARD (MVP 2)
+         ======================================================= -->
+    <section
+      id="dashboardView"
+      class="tab-panel hidden"
+      aria-label="Alumni statistics and analytics dashboard"
+    >
+      <div class="section-header">
+        <h2 class="section-title">Alumni Insights &amp; Statistics</h2>
+        <p class="section-subtitle">
+          Live breakdown calculated from your current directory and saved activity.
+        </p>
+      </div>
+
+      <!-- Summary KPI Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Total Alumni</span>
+          <strong id="kpiTotalAlumni" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Available Mentors</span>
+          <strong id="kpiAvailableMentors" class="kpi-value accent-emerald">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Top Company</span>
+          <strong id="kpiTopCompany" class="kpi-value kpi-value-sm">—</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Bookmarked</span>
+          <strong id="kpiBookmarked" class="kpi-value accent-indigo">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Active Requests</span>
+          <strong id="kpiRequests" class="kpi-value">0</strong>
         </div>
       </div>
 
-      <!-- Results Summary Bar + Reset Button -->
-      <div class="controls-footer">
-        <p id="resultsCount" class="results-count">Showing 0 alumni</p>
-        <button type="button" id="resetFiltersBtn" class="btn btn-ghost">
-          Reset Filters
-        </button>
+      <!-- Chart.js Visualizations -->
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3 class="chart-title">Alumni by Graduation Year</h3>
+          <div class="chart-canvas-wrap">
+            <canvas id="gradYearChart"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <h3 class="chart-title">Top Tech Stacks</h3>
+          <div class="chart-canvas-wrap">
+            <canvas id="techStackChart"></canvas>
+          </div>
+        </div>
       </div>
     </section>
 
     <!-- =======================================================
-         ALUMNI TRADING CARDS GRID
-         Cards are dynamically created and injected by js/app.js
+         VIEW 3: MY MENTORSHIP & REFERRAL REQUESTS (MVP 2)
          ======================================================= -->
-    <section aria-label="Alumni trading cards">
-      <div id="alumniGrid" class="alumni-grid"></div>
-
-      <!-- Empty State (shown when no alumni match active filters) -->
-      <div id="emptyState" class="empty-state hidden">
-        <p class="empty-state-icon" aria-hidden="true">🔎</p>
-        <h2 class="empty-state-title">No matching alumni found</h2>
-        <p class="empty-state-text">
-          Try clearing one of your filters or searching with a different keyword.
+    <section
+      id="requestsView"
+      class="tab-panel hidden"
+      aria-label="My mentorship and referral requests"
+    >
+      <div class="section-header">
+        <h2 class="section-title">My Mentorship &amp; Referral Requests</h2>
+        <p class="section-subtitle">
+          Track requests you have sent to seniors. All requests are saved locally in your browser.
         </p>
-        <button type="button" id="emptyResetBtn" class="btn btn-secondary">
-          Clear All Filters
+      </div>
+
+      <div id="requestsList" class="requests-list"></div>
+
+      <div id="requestsEmptyState" class="empty-state hidden">
+        <p class="empty-state-icon" aria-hidden="true">✉️</p>
+        <h3 class="empty-state-title">No requests sent yet</h3>
+        <p class="empty-state-text">
+          Open any alumni card in the Directory to send a mentorship or referral request.
+        </p>
+        <button type="button" id="goToDirectoryBtn" class="btn btn-primary">
+          Browse Alumni Directory
         </button>
       </div>
     </section>
@@ -162,8 +321,8 @@
        ========================================================= -->
   <footer class="site-footer">
     <div class="container footer-inner">
-      <p>AMS — Alumni Management System &middot; Frontend Development Capstone (MVP 1)</p>
-      <p>Built with Semantic HTML5, CSS3, Vanilla JS &amp; SheetJS</p>
+      <p>AMS — Alumni Management System &middot; Frontend Development Capstone (MVP 2)</p>
+      <p>Built with Semantic HTML5, CSS3, Vanilla JS, SheetJS &amp; Chart.js</p>
     </div>
   </footer>
 

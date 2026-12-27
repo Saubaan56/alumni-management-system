@@ -1,13 +1,16 @@
 /**
  * js/app.js
  * ---------------------------------------------------------------------------
- * Main application controller for AMS (MVP 1).
+ * Main application controller for AMS (MVP 1 + MVP 2).
+ *
  * Architecture:
- *   1. Central `state` object holds all alumni and current filter selections.
- *   2. Pure filtering function (`getFilteredAlumni`) derives the visible list.
- *   3. Render functions update the DOM cleanly whenever state changes.
- *   4. Event listeners connect user interactions (search, filters, Excel upload,
- *      card clicks, modal close) back to state updates.
+ *   1. Central `state` object holds alumni, bookmarks, requests, active tab,
+ *      and current filter/sort settings.
+ *   2. Pure pipeline (`getFilteredAndSortedAlumni`) filters and sorts without
+ *      mutating `state.alumni`.
+ *   3. Render functions update the Directory, Analytics Dashboard, and
+ *      My Requests views cleanly on every state change.
+ *   4. Event listeners connect user actions to state updates + localStorage.
  */
 
 /* ==========================================================================
@@ -15,31 +18,58 @@
    ========================================================================== */
 const state = {
   alumni: [],
+  bookmarks: [], // Array of bookmarked alumni IDs
+  requests: [],  // Array of mentorship/referral request objects
+  activeTab: "directory", // "directory" | "dashboard" | "requests"
+  activeModalAlumniId: null,
   filters: {
     search: "",
     company: "",
     year: "",
-    tech: ""
+    tech: "",
+    sortBy: "default",
+    bookmarkedOnly: false,
+    availableOnly: false
   }
 };
 
 /* ==========================================================================
    2. DOM ELEMENT REFERENCES
-   Cached once at startup to avoid repeated document.getElementById calls.
    ========================================================================== */
 const dom = {
+  // Navigation tabs & view panels
+  navTabs: document.querySelectorAll(".nav-tab"),
+  requestsTabBadge: document.getElementById("requestsTabBadge"),
+  directoryView: document.getElementById("directoryView"),
+  dashboardView: document.getElementById("dashboardView"),
+  requestsView: document.getElementById("requestsView"),
+
+  // Directory search, filter, sort & quick toggles
   searchInput: document.getElementById("searchInput"),
   companyFilter: document.getElementById("companyFilter"),
   yearFilter: document.getElementById("yearFilter"),
   techFilter: document.getElementById("techFilter"),
+  sortSelect: document.getElementById("sortSelect"),
+  bookmarkedOnlyBtn: document.getElementById("bookmarkedOnlyBtn"),
+  bookmarkCountLabel: document.getElementById("bookmarkCountLabel"),
+  availableOnlyBtn: document.getElementById("availableOnlyBtn"),
   resetFiltersBtn: document.getElementById("resetFiltersBtn"),
   emptyResetBtn: document.getElementById("emptyResetBtn"),
   resultsCount: document.getElementById("resultsCount"),
   alumniGrid: document.getElementById("alumniGrid"),
   emptyState: document.getElementById("emptyState"),
+
+  // Requests view
+  requestsList: document.getElementById("requestsList"),
+  requestsEmptyState: document.getElementById("requestsEmptyState"),
+  goToDirectoryBtn: document.getElementById("goToDirectoryBtn"),
+
+  // Status banner & Excel controls
   statusBanner: document.getElementById("statusBanner"),
   excelFileInput: document.getElementById("excelFileInput"),
   downloadSampleBtn: document.getElementById("downloadSampleBtn"),
+
+  // Profile modal
   profileModal: document.getElementById("profileModal"),
   modalBody: document.getElementById("modalBody"),
   closeModalBtn: document.getElementById("closeModalBtn")
@@ -52,9 +82,6 @@ const dom = {
 /**
  * Escapes HTML special characters to prevent XSS when inserting user/Excel
  * strings into template literals.
- *
- * @param {string} value
- * @returns {string}
  */
 function escapeHtml(value) {
   return String(value)
@@ -67,9 +94,6 @@ function escapeHtml(value) {
 
 /**
  * Generates up to 2 uppercase initials from a full name (e.g., "Aarav Sharma" -> "AS").
- *
- * @param {string} name
- * @returns {string}
  */
 function getInitials(name) {
   const parts = String(name).trim().split(/\s+/);
@@ -78,10 +102,14 @@ function getInitials(name) {
 }
 
 /**
- * Displays a temporary feedback banner (for Excel upload success or errors).
- *
- * @param {string} message
- * @param {"success" | "error"} type
+ * Checks whether a given alumni ID is currently bookmarked.
+ */
+function isBookmarked(alumniId) {
+  return state.bookmarks.includes(alumniId);
+}
+
+/**
+ * Displays a temporary feedback banner for user actions (Excel upload, requests, etc.).
  */
 let bannerTimerId = null;
 function showStatusBanner(message, type = "success") {
@@ -91,19 +119,48 @@ function showStatusBanner(message, type = "success") {
   if (bannerTimerId) clearTimeout(bannerTimerId);
   bannerTimerId = setTimeout(() => {
     dom.statusBanner.classList.add("hidden");
-  }, 5000);
+  }, 4500);
 }
 
 /* ==========================================================================
-   4. FILTER DROPDOWN POPULATION & FILTERING LOGIC
+   4. TAB NAVIGATION (Directory | Analytics Dashboard | My Requests)
+   ========================================================================== */
+
+/**
+ * Switches between the 3 main application views and updates active tab styles.
+ *
+ * @param {"directory" | "dashboard" | "requests"} tabName
+ */
+function switchTab(tabName) {
+  state.activeTab = tabName;
+
+  dom.navTabs.forEach((btn) => {
+    const isActive = btn.dataset.tab === tabName;
+    btn.classList.toggle("active", isActive);
+    btn.setAttribute("aria-selected", String(isActive));
+  });
+
+  dom.directoryView.classList.toggle("hidden", tabName !== "directory");
+  dom.dashboardView.classList.toggle("hidden", tabName !== "dashboard");
+  dom.requestsView.classList.toggle("hidden", tabName !== "requests");
+
+  // Render charts only when the dashboard is visible so Chart.js measures canvas size properly
+  if (tabName === "dashboard") {
+    renderAnalyticsDashboard(state.alumni, state.bookmarks, state.requests);
+  } else if (tabName === "requests") {
+    renderRequestsView();
+  }
+}
+
+/* ==========================================================================
+   5. FILTER DROPDOWNS, FILTERING & SORTING PIPELINE
    ========================================================================== */
 
 /**
  * Populates Company, Graduation Year, and Tech Stack dropdowns dynamically
- * from `state.alumni`. Preserves current selections if they still exist.
+ * from `state.alumni`.
  */
 function populateFilterDropdowns() {
-  // Collect unique values using Set
   const companies = [...new Set(state.alumni.map((a) => a.company))].sort((a, b) =>
     a.localeCompare(b)
   );
@@ -136,16 +193,16 @@ function renderSelectOptions(selectEl, defaultLabel, items, selectedValue) {
 }
 
 /**
- * Returns the subset of `state.alumni` matching all active search & filter criteria.
+ * Filters `state.alumni` by all active criteria and returns a newly sorted copy.
  *
  * @returns {Array<Object>}
  */
-function getFilteredAlumni() {
+function getFilteredAndSortedAlumni() {
   const query = state.filters.search.trim().toLowerCase();
-  const { company, year, tech } = state.filters;
+  const { company, year, tech, sortBy, bookmarkedOnly, availableOnly } = state.filters;
 
-  return state.alumni.filter((person) => {
-    // 1. Live search matches name, company, designation, or tech stack
+  // Step 1: Filter
+  const filtered = state.alumni.filter((person) => {
     if (query) {
       const searchableText = [
         person.name,
@@ -159,36 +216,59 @@ function getFilteredAlumni() {
       if (!searchableText.includes(query)) return false;
     }
 
-    // 2. Exact match filters for dropdowns
     if (company && person.company !== company) return false;
     if (year && String(person.graduationYear) !== year) return false;
     if (tech && !person.techStack.includes(tech)) return false;
+    if (bookmarkedOnly && !isBookmarked(person.id)) return false;
+    if (availableOnly && !person.availableForMentorship) return false;
 
     return true;
   });
+
+  // Step 2: Sort a shallow copy so we never mutate the original order unexpectedly
+  const sorted = [...filtered];
+  if (sortBy === "exp-desc") {
+    sorted.sort((a, b) => b.experienceYears - a.experienceYears);
+  } else if (sortBy === "year-desc") {
+    sorted.sort((a, b) => b.graduationYear - a.graduationYear);
+  } else if (sortBy === "year-asc") {
+    sorted.sort((a, b) => a.graduationYear - b.graduationYear);
+  } else if (sortBy === "company-asc") {
+    sorted.sort((a, b) => a.company.localeCompare(b.company));
+  }
+
+  return sorted;
 }
 
 /* ==========================================================================
-   5. RENDERING TRADING CARDS
+   6. RENDERING TRADING CARDS, COUNTS & REQUESTS VIEW
    ========================================================================== */
 
 /**
+ * Updates live counters in the UI (Bookmark chip count & My Requests tab badge).
+ */
+function updateCounters() {
+  dom.bookmarkCountLabel.textContent = String(state.bookmarks.length);
+  dom.requestsTabBadge.textContent = String(state.requests.length);
+}
+
+/**
  * Builds the HTML markup for a single Pokémon-inspired alumni trading card.
- *
- * @param {Object} alumni
- * @returns {string}
  */
 function createTradingCardHTML(alumni) {
   const shortYear = String(alumni.graduationYear).slice(-2);
   const visibleTags = alumni.techStack.slice(0, 4);
   const extraCount = alumni.techStack.length - visibleTags.length;
+  const bookmarked = isBookmarked(alumni.id);
 
   const tagsMarkup = visibleTags
     .map((skill) => `<span class="tech-tag">${escapeHtml(skill)}</span>`)
     .join("");
-
   const extraTagMarkup =
     extraCount > 0 ? `<span class="tech-tag">+${extraCount}</span>` : "";
+
+  const availClass = alumni.availableForMentorship ? "available" : "busy";
+  const availLabel = alumni.availableForMentorship ? "Available for Mentorship" : "Currently Busy";
 
   return `
     <article
@@ -200,7 +280,19 @@ function createTradingCardHTML(alumni) {
     >
       <div class="card-top-bar">
         <h2 class="card-name">${escapeHtml(alumni.name)}</h2>
-        <span class="card-year-pill">Class of '${escapeHtml(shortYear)}</span>
+        <div class="card-top-actions">
+          <span class="card-year-pill">Class of '${escapeHtml(shortYear)}</span>
+          <button
+            type="button"
+            class="bookmark-btn ${bookmarked ? "bookmarked" : ""}"
+            data-bookmark-id="${escapeHtml(alumni.id)}"
+            aria-label="${bookmarked ? "Remove bookmark for" : "Bookmark"} ${escapeHtml(alumni.name)}"
+            aria-pressed="${bookmarked}"
+            title="${bookmarked ? "Remove from bookmarks" : "Bookmark alumni"}"
+          >
+            ${bookmarked ? "★" : "☆"}
+          </button>
+        </div>
       </div>
 
       <div class="card-showcase">
@@ -212,6 +304,11 @@ function createTradingCardHTML(alumni) {
       </div>
 
       <div class="card-body">
+        <span class="availability-pill ${availClass}">
+          <span class="status-dot ${availClass}" aria-hidden="true"></span>
+          ${availLabel}
+        </span>
+
         <span class="card-section-label">Tech Stack</span>
         <div class="tech-tags">
           ${tagsMarkup}
@@ -228,10 +325,12 @@ function createTradingCardHTML(alumni) {
 }
 
 /**
- * Re-renders the card grid, result count, and empty state based on current filters.
+ * Re-renders the Directory card grid, result count, and empty state.
  */
 function renderDirectory() {
-  const filtered = getFilteredAlumni();
+  updateCounters();
+
+  const filtered = getFilteredAndSortedAlumni();
   const total = state.alumni.length;
 
   dom.resultsCount.textContent =
@@ -249,22 +348,143 @@ function renderDirectory() {
   dom.alumniGrid.innerHTML = filtered.map(createTradingCardHTML).join("");
 }
 
+/**
+ * Renders the "My Requests" tab showing all submitted mentorship/referral requests.
+ */
+function renderRequestsView() {
+  updateCounters();
+
+  if (state.requests.length === 0) {
+    dom.requestsList.innerHTML = "";
+    dom.requestsEmptyState.classList.remove("hidden");
+    return;
+  }
+
+  dom.requestsEmptyState.classList.add("hidden");
+  dom.requestsList.innerHTML = state.requests
+    .map(
+      (req) => `
+      <article class="request-card">
+        <div class="request-card-main">
+          <div class="request-meta">
+            <h3 class="request-alumni-name">${escapeHtml(req.alumniName)}</h3>
+            <span class="request-type-badge">${escapeHtml(req.type)}</span>
+            <span class="request-status-badge">${escapeHtml(req.status)}</span>
+          </div>
+          <p class="request-message">
+            <strong>${escapeHtml(req.alumniCompany)}</strong> &mdash; ${escapeHtml(req.message)}
+          </p>
+          <p class="request-date">Sent on ${escapeHtml(req.createdAt)}</p>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-danger-outline"
+          data-cancel-request-id="${escapeHtml(req.id)}"
+        >
+          Withdraw Request
+        </button>
+      </article>
+    `
+    )
+    .join("");
+}
+
 /* ==========================================================================
-   6. DETAILED PROFILE MODAL
+   7. BOOKMARKS & MENTORSHIP / REFERRAL REQUESTS
    ========================================================================== */
 
 /**
- * Opens the detailed profile modal for a given alumni ID.
- *
- * @param {string} alumniId
+ * Toggles a bookmark for an alumni ID, persists to localStorage, and refreshes UI.
+ */
+function toggleBookmark(alumniId) {
+  if (isBookmarked(alumniId)) {
+    state.bookmarks = state.bookmarks.filter((id) => id !== alumniId);
+  } else {
+    state.bookmarks = [...state.bookmarks, alumniId];
+  }
+
+  saveBookmarksToStorage(state.bookmarks);
+  renderDirectory();
+
+  // Keep modal bookmark button in sync if the modal is currently open for this alumni
+  if (state.activeModalAlumniId === alumniId) {
+    openProfileModal(alumniId);
+  }
+
+  // Keep dashboard KPI in sync if user is viewing it
+  if (state.activeTab === "dashboard") {
+    renderAnalyticsDashboard(state.alumni, state.bookmarks, state.requests);
+  }
+}
+
+/**
+ * Creates a new Mentorship or Referral request and persists it to localStorage.
+ */
+function submitConnectionRequest(alumniId, type, message) {
+  const person = state.alumni.find((item) => item.id === alumniId);
+  if (!person) return;
+
+  const newRequest = {
+    id: `req-${Date.now()}`,
+    alumniId: person.id,
+    alumniName: person.name,
+    alumniCompany: person.company,
+    type,
+    message: message.trim(),
+    status: "Pending",
+    createdAt: new Date().toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric"
+    })
+  };
+
+  state.requests = [newRequest, ...state.requests];
+  saveRequestsToStorage(state.requests);
+  updateCounters();
+  closeProfileModal();
+  showStatusBanner(
+    `${type} request sent to ${person.name} (${person.company})! View it in "My Requests".`,
+    "success"
+  );
+}
+
+/**
+ * Cancels/withdraws a saved request by ID and refreshes the Requests view.
+ */
+function cancelRequest(requestId) {
+  state.requests = state.requests.filter((req) => req.id !== requestId);
+  saveRequestsToStorage(state.requests);
+  renderRequestsView();
+  showStatusBanner("Request withdrawn.", "success");
+}
+
+/* ==========================================================================
+   8. DETAILED PROFILE MODAL
+   ========================================================================== */
+
+/**
+ * Opens the detailed profile modal for a given alumni ID, including bookmark
+ * toggle and the Mentorship / Referral request form.
  */
 function openProfileModal(alumniId) {
   const person = state.alumni.find((item) => item.id === alumniId);
   if (!person) return;
 
+  state.activeModalAlumniId = alumniId;
+  const bookmarked = isBookmarked(person.id);
+  const availClass = person.availableForMentorship ? "available" : "busy";
+  const availLabel = person.availableForMentorship ? "Available for Mentorship" : "Currently Busy";
+
   const techMarkup = person.techStack
     .map((skill) => `<span class="tech-tag">${escapeHtml(skill)}</span>`)
     .join("");
+
+  // If alumni is busy, default the request type dropdown to Referral
+  const mentorshipOption = person.availableForMentorship
+    ? `<option value="Mentorship">Mentorship Guidance</option>`
+    : `<option value="Mentorship" disabled>Mentorship (Currently Busy)</option>`;
 
   dom.modalBody.innerHTML = `
     <div class="modal-header-band">
@@ -294,6 +514,13 @@ function openProfileModal(alumniId) {
       </div>
 
       <div>
+        <span class="availability-pill ${availClass}">
+          <span class="status-dot ${availClass}" aria-hidden="true"></span>
+          ${availLabel}
+        </span>
+      </div>
+
+      <div>
         <span class="card-section-label">About</span>
         <p class="modal-bio">${escapeHtml(person.bio)}</p>
       </div>
@@ -305,53 +532,104 @@ function openProfileModal(alumniId) {
         </div>
       </div>
 
+      <!-- Mentorship & Referral Request Form (MVP 2) -->
+      <div class="request-box">
+        <h3 class="request-box-title">Send a Mentorship or Referral Request</h3>
+        ${
+          !person.availableForMentorship
+            ? `<p class="request-note">${escapeHtml(person.name)} is currently busy for mentorship, but you can still request a referral.</p>`
+            : ""
+        }
+        <form id="connectionRequestForm" class="request-form" data-alumni-id="${escapeHtml(person.id)}">
+          <select id="requestTypeSelect" class="control-select" aria-label="Request type">
+            ${mentorshipOption}
+            <option value="Referral" ${!person.availableForMentorship ? "selected" : ""}>Job / Internship Referral</option>
+          </select>
+          <textarea
+            id="requestMessageInput"
+            class="request-textarea"
+            placeholder="Write a brief note (e.g., your year, skills, and what you'd like help with)..."
+            required
+            minlength="10"
+          ></textarea>
+          <button type="submit" class="btn btn-primary">Send Request</button>
+        </form>
+      </div>
+
       <div class="modal-actions">
-        <button type="button" class="btn btn-secondary" data-close-modal="true">
-          Close
-        </button>
-        <a
-          href="${escapeHtml(person.linkedin)}"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="btn btn-primary"
+        <button
+          type="button"
+          class="btn btn-secondary"
+          data-bookmark-id="${escapeHtml(person.id)}"
         >
-          View LinkedIn Profile &nearr;
-        </a>
+          ${bookmarked ? "★ Bookmarked" : "☆ Bookmark"}
+        </button>
+
+        <div style="display: flex; gap: 0.5rem;">
+          <button type="button" class="btn btn-ghost" data-close-modal="true">
+            Close
+          </button>
+          <a
+            href="${escapeHtml(person.linkedin)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-primary"
+          >
+            LinkedIn &nearr;
+          </a>
+        </div>
       </div>
     </div>
   `;
 
   dom.profileModal.classList.remove("hidden");
-  document.body.style.overflow = "hidden"; // Prevent background scrolling while modal is open
+  document.body.style.overflow = "hidden";
 }
 
 /**
  * Closes the profile modal and restores page scroll.
  */
 function closeProfileModal() {
+  state.activeModalAlumniId = null;
   dom.profileModal.classList.add("hidden");
   document.body.style.overflow = "";
 }
 
 /* ==========================================================================
-   7. EVENT HANDLERS & INITIALIZATION
+   9. EVENT HANDLERS & INITIALIZATION
    ========================================================================== */
 
 /**
- * Resets all active search & dropdown filters back to default.
+ * Resets all active search, dropdown, sort, and toggle filters back to default.
  */
 function resetAllFilters() {
-  state.filters = { search: "", company: "", year: "", tech: "" };
+  state.filters = {
+    search: "",
+    company: "",
+    year: "",
+    tech: "",
+    sortBy: "default",
+    bookmarkedOnly: false,
+    availableOnly: false
+  };
+
   dom.searchInput.value = "";
   dom.companyFilter.value = "";
   dom.yearFilter.value = "";
   dom.techFilter.value = "";
+  dom.sortSelect.value = "default";
+
+  dom.bookmarkedOnlyBtn.classList.remove("active");
+  dom.bookmarkedOnlyBtn.setAttribute("aria-pressed", "false");
+  dom.availableOnlyBtn.classList.remove("active");
+  dom.availableOnlyBtn.setAttribute("aria-pressed", "false");
+
   renderDirectory();
 }
 
 /**
- * Handles Excel file selection, parses records via js/excel.js, deduplicates
- * by (name + company), persists to localStorage, and re-renders the UI.
+ * Handles Excel file selection, parses records via js/excel.js, deduplicates,
+ * persists to localStorage, and refreshes active views.
  */
 async function handleExcelUpload(event) {
   const file = event.target.files[0];
@@ -360,7 +638,6 @@ async function handleExcelUpload(event) {
   try {
     const importedAlumni = await parseAlumniExcelFile(file);
 
-    // Avoid adding duplicate entries if the same spreadsheet is uploaded twice
     const existingKeys = new Set(
       state.alumni.map((a) => `${a.name.toLowerCase()}|${a.company.toLowerCase()}`)
     );
@@ -378,11 +655,15 @@ async function handleExcelUpload(event) {
         "error"
       );
     } else {
-      // Prepend newly uploaded alumni so they appear right at the top of the grid
       state.alumni = [...newRecords, ...state.alumni];
       saveAlumniToStorage(state.alumni);
       populateFilterDropdowns();
       renderDirectory();
+
+      if (state.activeTab === "dashboard") {
+        renderAnalyticsDashboard(state.alumni, state.bookmarks, state.requests);
+      }
+
       showStatusBanner(
         `Successfully imported ${newRecords.length} alumni from "${file.name}".`,
         "success"
@@ -391,7 +672,6 @@ async function handleExcelUpload(event) {
   } catch (error) {
     showStatusBanner(error.message, "error");
   } finally {
-    // Reset input value so the user can re-upload the same file if needed
     event.target.value = "";
   }
 }
@@ -400,7 +680,14 @@ async function handleExcelUpload(event) {
  * Attaches all DOM event listeners once on startup.
  */
 function bindEvents() {
-  // Search & Filter listeners
+  // Tab switching
+  dom.navTabs.forEach((tabBtn) => {
+    tabBtn.addEventListener("click", () => switchTab(tabBtn.dataset.tab));
+  });
+
+  dom.goToDirectoryBtn.addEventListener("click", () => switchTab("directory"));
+
+  // Search, Filter & Sort listeners
   dom.searchInput.addEventListener("input", (e) => {
     state.filters.search = e.target.value;
     renderDirectory();
@@ -421,6 +708,26 @@ function bindEvents() {
     renderDirectory();
   });
 
+  dom.sortSelect.addEventListener("change", (e) => {
+    state.filters.sortBy = e.target.value;
+    renderDirectory();
+  });
+
+  // Quick toggle chips
+  dom.bookmarkedOnlyBtn.addEventListener("click", () => {
+    state.filters.bookmarkedOnly = !state.filters.bookmarkedOnly;
+    dom.bookmarkedOnlyBtn.classList.toggle("active", state.filters.bookmarkedOnly);
+    dom.bookmarkedOnlyBtn.setAttribute("aria-pressed", String(state.filters.bookmarkedOnly));
+    renderDirectory();
+  });
+
+  dom.availableOnlyBtn.addEventListener("click", () => {
+    state.filters.availableOnly = !state.filters.availableOnly;
+    dom.availableOnlyBtn.classList.toggle("active", state.filters.availableOnly);
+    dom.availableOnlyBtn.setAttribute("aria-pressed", String(state.filters.availableOnly));
+    renderDirectory();
+  });
+
   dom.resetFiltersBtn.addEventListener("click", resetAllFilters);
   dom.emptyResetBtn.addEventListener("click", resetAllFilters);
 
@@ -428,31 +735,65 @@ function bindEvents() {
   dom.excelFileInput.addEventListener("change", handleExcelUpload);
   dom.downloadSampleBtn.addEventListener("click", downloadSampleExcelTemplate);
 
-  // Event Delegation on the card grid: one listener handles clicks on all cards
+  // Event Delegation on the card grid: handle bookmark clicks separately from card clicks
   dom.alumniGrid.addEventListener("click", (e) => {
+    const bookmarkBtn = e.target.closest("[data-bookmark-id]");
+    if (bookmarkBtn) {
+      e.stopPropagation();
+      toggleBookmark(bookmarkBtn.dataset.bookmarkId);
+      return;
+    }
+
     const card = e.target.closest(".trading-card");
     if (card) {
       openProfileModal(card.dataset.id);
     }
   });
 
-  // Keyboard accessibility: open card modal when pressing Enter or Space on a focused card
   dom.alumniGrid.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {
       const card = e.target.closest(".trading-card");
-      if (card) {
+      if (card && !e.target.closest("button")) {
         e.preventDefault();
         openProfileModal(card.dataset.id);
       }
     }
   });
 
-  // Modal close listeners (X button, backdrop click, inner Close button, Escape key)
+  // Event Delegation on My Requests list for withdrawing requests
+  dom.requestsList.addEventListener("click", (e) => {
+    const cancelBtn = e.target.closest("[data-cancel-request-id]");
+    if (cancelBtn) {
+      cancelRequest(cancelBtn.dataset.cancelRequestId);
+    }
+  });
+
+  // Modal interactions (close, bookmark button, and Mentorship/Referral form submission)
   dom.closeModalBtn.addEventListener("click", closeProfileModal);
 
   dom.profileModal.addEventListener("click", (e) => {
     if (e.target === dom.profileModal || e.target.dataset.closeModal === "true") {
       closeProfileModal();
+      return;
+    }
+
+    const bookmarkBtn = e.target.closest("[data-bookmark-id]");
+    if (bookmarkBtn) {
+      toggleBookmark(bookmarkBtn.dataset.bookmarkId);
+    }
+  });
+
+  dom.profileModal.addEventListener("submit", (e) => {
+    if (e.target.id === "connectionRequestForm") {
+      e.preventDefault();
+      const alumniId = e.target.dataset.alumniId;
+      const type = document.getElementById("requestTypeSelect").value;
+      const message = document.getElementById("requestMessageInput").value;
+      if (message.trim().length < 10) {
+        showStatusBanner("Please write at least 10 characters in your request note.", "error");
+        return;
+      }
+      submitConnectionRequest(alumniId, type, message);
     }
   });
 
@@ -464,14 +805,16 @@ function bindEvents() {
 }
 
 /**
- * Entry point: loads initial data, populates filters, renders cards, and binds events.
+ * Entry point: loads saved state, populates filters, renders directory, and binds events.
  */
 function initApp() {
   state.alumni = loadAlumniFromStorage();
+  state.bookmarks = loadBookmarksFromStorage();
+  state.requests = loadRequestsFromStorage();
+
   populateFilterDropdowns();
   renderDirectory();
   bindEvents();
 }
 
-// Start the application once the DOM is ready
 document.addEventListener("DOMContentLoaded", initApp);
