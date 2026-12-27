@@ -319,8 +319,9 @@ body {
   animation: viewFadeIn 220ms ease-out;
 }
 
-/* Landing-mode CTA is hidden once inside the app workspace */
-.header-landing-cta {
+/* Landing-mode CTA is hidden once inside the app workspace.
+   Uses `.btn.header-landing-cta` so it has higher specificity than `.btn { display: inline-flex }` below. */
+.btn.header-landing-cta {
   display: none;
 }
 
@@ -342,7 +343,7 @@ body.landing-mode .brand-subtitle {
   display: none;
 }
 
-body.landing-mode .header-landing-cta {
+body.landing-mode .btn.header-landing-cta {
   display: inline-flex;
 }
 
