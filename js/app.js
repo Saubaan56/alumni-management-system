@@ -21,7 +21,7 @@ const state = {
   bookmarks: [], // Array of bookmarked alumni IDs
   requests: [],  // Array of mentorship/referral request objects
   theme: "light", // "light" | "dark" (Level 3 — Extra Features)
-  activeTab: "directory", // "directory" | "dashboard" | "requests"
+  activeTab: "home", // "home" | "directory" | "dashboard" | "requests"
   activeModalAlumniId: null,
   filters: {
     search: "",
@@ -38,12 +38,20 @@ const state = {
    2. DOM ELEMENT REFERENCES
    ========================================================================== */
 const dom = {
-  // Navigation tabs & view panels
+  // Navigation tabs, brand logo & view panels
+  brandHomeBtn: document.getElementById("brandHomeBtn"),
   navTabs: document.querySelectorAll(".nav-tab"),
   requestsTabBadge: document.getElementById("requestsTabBadge"),
+  landingView: document.getElementById("landingView"),
   directoryView: document.getElementById("directoryView"),
   dashboardView: document.getElementById("dashboardView"),
   requestsView: document.getElementById("requestsView"),
+
+  // Landing view interactive controls
+  heroExploreBtn: document.getElementById("heroExploreBtn"),
+  heroDashboardBtn: document.getElementById("heroDashboardBtn"),
+  heroCardStack: document.getElementById("heroCardStack"),
+  bentoGrid: document.getElementById("bentoGrid"),
 
   // Directory search, filter, sort & quick toggles
   searchInput: document.getElementById("searchInput"),
@@ -183,13 +191,13 @@ function showStatusBanner(message, type = "success") {
 }
 
 /* ==========================================================================
-   4. TAB NAVIGATION (Directory | Analytics Dashboard | My Requests)
+   4. TAB NAVIGATION (Home | Directory | Analytics Dashboard | My Requests)
    ========================================================================== */
 
 /**
- * Switches between the 3 main application views and updates active tab styles.
+ * Switches between the 4 main application views and updates active tab styles.
  *
- * @param {"directory" | "dashboard" | "requests"} tabName
+ * @param {"home" | "directory" | "dashboard" | "requests"} tabName
  */
 function switchTab(tabName) {
   state.activeTab = tabName;
@@ -200,16 +208,25 @@ function switchTab(tabName) {
     btn.setAttribute("aria-selected", String(isActive));
   });
 
+  dom.landingView.classList.toggle("hidden", tabName !== "home");
   dom.directoryView.classList.toggle("hidden", tabName !== "directory");
   dom.dashboardView.classList.toggle("hidden", tabName !== "dashboard");
   dom.requestsView.classList.toggle("hidden", tabName !== "requests");
 
-  // Render charts only when the dashboard is visible so Chart.js measures canvas size properly
-  if (tabName === "dashboard") {
+  // Render view-specific dynamic data when switching tabs
+  if (tabName === "home") {
+    renderLandingView(state.alumni, state.bookmarks, state.requests, true);
+  } else if (tabName === "dashboard") {
     renderAnalyticsDashboard(state.alumni, state.bookmarks, state.requests);
   } else if (tabName === "requests") {
     renderRequestsView();
   }
+
+  // Smoothly return to the top of the viewport on view transition
+  window.scrollTo({
+    top: 0,
+    behavior: prefersReducedMotionQuery.matches ? "auto" : "smooth"
+  });
 }
 
 /* ==========================================================================
@@ -490,9 +507,11 @@ function toggleBookmark(alumniId) {
     openProfileModal(alumniId);
   }
 
-  // Keep dashboard KPI in sync if user is viewing it
+  // Keep dashboard or landing screen live counters in sync
   if (state.activeTab === "dashboard") {
     renderAnalyticsDashboard(state.alumni, state.bookmarks, state.requests);
+  } else if (state.activeTab === "home") {
+    renderLandingView(state.alumni, state.bookmarks, state.requests, false);
   }
 }
 
@@ -521,6 +540,9 @@ function submitConnectionRequest(alumniId, type, message) {
   state.requests = [newRequest, ...state.requests];
   saveRequestsToStorage(state.requests);
   updateCounters();
+  if (state.activeTab === "home") {
+    renderLandingView(state.alumni, state.bookmarks, state.requests, false);
+  }
   closeProfileModal();
   showStatusBanner(
     `${type} request sent to ${person.name} (${person.company})! View it in "My Requests".`,
@@ -795,6 +817,8 @@ async function handleExcelUpload(event) {
 
       if (state.activeTab === "dashboard") {
         renderAnalyticsDashboard(state.alumni, state.bookmarks, state.requests);
+      } else if (state.activeTab === "home") {
+        renderLandingView(state.alumni, state.bookmarks, state.requests, true);
       }
 
       showStatusBanner(
@@ -813,12 +837,87 @@ async function handleExcelUpload(event) {
  * Attaches all DOM event listeners once on startup.
  */
 function bindEvents() {
-  // Tab switching
+  // Tab switching & Brand logo -> Home screen
   dom.navTabs.forEach((tabBtn) => {
     tabBtn.addEventListener("click", () => switchTab(tabBtn.dataset.tab));
   });
 
+  if (dom.brandHomeBtn) {
+    dom.brandHomeBtn.addEventListener("click", () => switchTab("home"));
+  }
+
   dom.goToDirectoryBtn.addEventListener("click", () => switchTab("directory"));
+
+  // Landing View CTAs, Featured Card Stack & Feature Bento Grid
+  if (dom.heroExploreBtn) {
+    dom.heroExploreBtn.addEventListener("click", () => switchTab("directory"));
+  }
+
+  if (dom.heroDashboardBtn) {
+    dom.heroDashboardBtn.addEventListener("click", () => switchTab("dashboard"));
+  }
+
+  if (dom.heroCardStack) {
+    bindHeroCardTilt(dom.heroCardStack);
+
+    dom.heroCardStack.addEventListener("click", (e) => {
+      const card = e.target.closest(".hero-preview-card");
+      if (card) openProfileModal(card.dataset.id);
+    });
+
+    dom.heroCardStack.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        const card = e.target.closest(".hero-preview-card");
+        if (card) {
+          e.preventDefault();
+          openProfileModal(card.dataset.id);
+        }
+      }
+    });
+  }
+
+  /**
+   * Handles quick-access actions from the Landing View Bento cards & activity strip.
+   */
+  function handleLandingAction(action) {
+    if (action === "directory") {
+      switchTab("directory");
+    } else if (action === "dashboard") {
+      switchTab("dashboard");
+    } else if (action === "requests") {
+      switchTab("requests");
+    } else if (action === "bookmarks") {
+      state.filters.bookmarkedOnly = true;
+      dom.bookmarkedOnlyBtn.classList.add("active");
+      dom.bookmarkedOnlyBtn.setAttribute("aria-pressed", "true");
+      renderDirectory();
+      switchTab("directory");
+    } else if (action === "excel") {
+      dom.excelFileInput.click();
+    } else if (action === "sample-excel") {
+      downloadSampleExcelTemplate();
+    }
+  }
+
+  if (dom.landingView) {
+    dom.landingView.addEventListener("click", (e) => {
+      const actionEl = e.target.closest("[data-bento-action]");
+      if (actionEl) {
+        e.stopPropagation();
+        handleLandingAction(actionEl.dataset.bentoAction);
+      }
+    });
+
+    dom.landingView.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        const actionEl = e.target.closest("[data-bento-action]");
+        if (actionEl) {
+          e.preventDefault();
+          handleLandingAction(actionEl.dataset.bentoAction);
+        }
+      }
+    });
+  }
 
   // Search, Filter & Sort listeners
   dom.searchInput.addEventListener("input", (e) => {
@@ -968,6 +1067,7 @@ function initApp() {
 
   populateFilterDropdowns();
   renderDirectory();
+  renderLandingView(state.alumni, state.bookmarks, state.requests, true);
   bindEvents();
 }
 

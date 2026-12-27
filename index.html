@@ -37,6 +37,7 @@
   <script src="js/storage.js" defer></script>
   <script src="js/excel.js" defer></script>
   <script src="js/charts.js" defer></script>
+  <script src="js/landing.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
 <body>
@@ -46,13 +47,19 @@
        ========================================================= -->
   <header class="site-header">
     <div class="container header-inner">
-      <div class="brand">
+      <button
+        type="button"
+        id="brandHomeBtn"
+        class="brand brand-btn"
+        aria-label="AMS Alumni Management System — Return to Home screen"
+        title="Return to Home screen"
+      >
         <span class="brand-badge" aria-hidden="true">AMS</span>
-        <div>
-          <h1 class="brand-title">Alumni Directory</h1>
-          <p class="brand-subtitle">Discover seniors, request mentorship &amp; track insights</p>
-        </div>
-      </div>
+        <span class="brand-text">
+          <span class="brand-title">Alumni Directory</span>
+          <span class="brand-subtitle">Discover seniors, request mentorship &amp; track insights</span>
+        </span>
+      </button>
 
       <!-- Excel Upload, Sample Download & Dark Mode Toggle -->
       <div class="header-actions">
@@ -91,7 +98,7 @@
       </div>
     </div>
 
-    <!-- Primary View Navigation Tabs (Directory | Analytics Dashboard | My Requests) -->
+    <!-- Primary View Navigation Tabs (Home | Directory | Analytics Dashboard | My Requests) -->
     <nav class="nav-tabs-bar" aria-label="Main sections">
       <div class="container nav-tabs" role="tablist">
         <button
@@ -99,6 +106,15 @@
           class="nav-tab active"
           role="tab"
           aria-selected="true"
+          data-tab="home"
+        >
+          Home
+        </button>
+        <button
+          type="button"
+          class="nav-tab"
+          role="tab"
+          aria-selected="false"
           data-tab="directory"
         >
           Directory
@@ -139,9 +155,190 @@
     ></div>
 
     <!-- =======================================================
+         VIEW 0: OPENING LANDING VIEW (HOME SCREEN)
+         Default landing view with atmospheric hero, live 3-card fan,
+         animated stat strip, and interactive feature Bento grid.
+         ======================================================= -->
+    <div id="landingView" class="tab-panel">
+      <section class="hero-section" aria-label="Welcome to the Campus Alumni Network">
+        <!-- Layered atmospheric mesh glow & subtle grid texture -->
+        <div class="hero-mesh" aria-hidden="true"></div>
+        <div class="hero-grid-overlay" aria-hidden="true"></div>
+
+        <div class="hero-content-grid">
+          <!-- Left Side: Badge, Bold Headline, Value Statement & CTAs -->
+          <div class="hero-copy">
+            <span class="hero-pill">
+              <span class="hero-pill-dot" aria-hidden="true"></span>
+              Campus Alumni Network
+            </span>
+
+            <h1 class="hero-headline">
+              Discover Seniors.<br />
+              <span class="hero-accent-text">Unlock Mentorship &amp; Referrals.</span>
+            </h1>
+
+            <p class="hero-description">
+              Explore your campus network through interactive, collectible alumni trading cards.
+              Import spreadsheets in seconds, compare career stacks with live analytics, and
+              reach out to mentors at top tech companies.
+            </p>
+
+            <div class="hero-cta-row">
+              <button type="button" id="heroExploreBtn" class="btn btn-primary btn-lg">
+                Explore Alumni Directory <span aria-hidden="true">&rarr;</span>
+              </button>
+              <button type="button" id="heroDashboardBtn" class="btn btn-glass btn-lg">
+                Open Analytics Dashboard
+              </button>
+            </div>
+
+            <!-- Quick Personal Activity Summary -->
+            <div class="hero-activity-strip">
+              <button
+                type="button"
+                class="hero-mini-link"
+                data-bento-action="bookmarks"
+              >
+                <span aria-hidden="true">★</span>
+                <strong id="heroBookmarksCount">0</strong> Bookmarked
+              </button>
+              <span class="hero-activity-sep" aria-hidden="true">&middot;</span>
+              <button
+                type="button"
+                class="hero-mini-link"
+                data-bento-action="requests"
+              >
+                <span aria-hidden="true">✉️</span>
+                <strong id="heroRequestsCount">0</strong> Active Requests
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Side: Interactive 3-Card Featured Alumni Fan -->
+          <div class="hero-cards-stage" aria-label="Featured alumni trading cards preview">
+            <div id="heroCardStack" class="hero-card-stack"></div>
+            <p class="hero-cards-caption">
+              Hover to tilt &middot; Click any card to inspect full profile
+            </p>
+          </div>
+        </div>
+
+        <!-- Live Animated Stat Strip -->
+        <div class="hero-stats-strip" aria-label="Live alumni network statistics">
+          <div class="hero-stat-item">
+            <strong id="statTotalAlumni" class="hero-stat-number">0</strong>
+            <span class="hero-stat-label">Total Alumni</span>
+          </div>
+          <div class="hero-stat-item">
+            <strong id="statAvailableMentors" class="hero-stat-number accent-emerald">0</strong>
+            <span class="hero-stat-label">Available Mentors</span>
+          </div>
+          <div class="hero-stat-item">
+            <strong id="statPartnerCompanies" class="hero-stat-number accent-indigo">0</strong>
+            <span class="hero-stat-label">Partner Companies</span>
+          </div>
+          <div class="hero-stat-item">
+            <strong id="statTechStacks" class="hero-stat-number">0</strong>
+            <span class="hero-stat-label">Tech Stacks</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quick-Access Feature Bento Grid -->
+      <section class="bento-section" aria-label="Quick-access platform features">
+        <div class="bento-section-header">
+          <h2 class="section-title">Jump Straight Into Any Workflow</h2>
+          <p class="section-subtitle">
+            Every module runs 100% client-side with instant filtering, SheetJS parsing, and local persistence.
+          </p>
+        </div>
+
+        <div id="bentoGrid" class="bento-grid">
+          <article
+            class="bento-card bento-accent-indigo"
+            data-bento-action="directory"
+            role="button"
+            tabindex="0"
+          >
+            <div class="bento-top">
+              <span class="bento-icon" aria-hidden="true">🃏</span>
+              <span id="bentoDirectoryBadge" class="bento-badge">12 Profiles</span>
+            </div>
+            <h3 class="bento-title">Trading Card Directory</h3>
+            <p class="bento-text">
+              Search by name, company, graduation year, or tech stack. Filter by mentorship availability and card rarity tiers.
+            </p>
+            <span class="bento-cta">Browse Directory &rarr;</span>
+          </article>
+
+          <article
+            class="bento-card bento-accent-emerald"
+            data-bento-action="excel"
+            role="button"
+            tabindex="0"
+          >
+            <div class="bento-top">
+              <span class="bento-icon" aria-hidden="true">📊</span>
+              <span class="bento-badge">SheetJS Powered</span>
+            </div>
+            <h3 class="bento-title">Excel Import Engine</h3>
+            <p class="bento-text">
+              Upload any <code>.xlsx</code>, <code>.xls</code>, or <code>.csv</code> alumni roster to parse, deduplicate, and merge live cards.
+            </p>
+            <div class="bento-footer-actions">
+              <span class="bento-cta">Upload Spreadsheet &uarr;</span>
+              <button
+                type="button"
+                class="bento-inline-btn"
+                data-bento-action="sample-excel"
+              >
+                Sample .xlsx &darr;
+              </button>
+            </div>
+          </article>
+
+          <article
+            class="bento-card bento-accent-sky"
+            data-bento-action="dashboard"
+            role="button"
+            tabindex="0"
+          >
+            <div class="bento-top">
+              <span class="bento-icon" aria-hidden="true">📈</span>
+              <span id="bentoMentorsBadge" class="bento-badge">9 Mentors</span>
+            </div>
+            <h3 class="bento-title">Analytics &amp; Leaderboard</h3>
+            <p class="bento-text">
+              Visualize graduation batches and top tech stacks with Chart.js, plus explore the ranked Top Mentors Leaderboard.
+            </p>
+            <span class="bento-cta">View Insights &rarr;</span>
+          </article>
+
+          <article
+            class="bento-card bento-accent-amber"
+            data-bento-action="requests"
+            role="button"
+            tabindex="0"
+          >
+            <div class="bento-top">
+              <span class="bento-icon" aria-hidden="true">🤝</span>
+              <span id="bentoRequestsBadge" class="bento-badge">0 Requests · 0 Saved</span>
+            </div>
+            <h3 class="bento-title">Mentorship &amp; Referrals</h3>
+            <p class="bento-text">
+              Send personalized mentorship or referral requests from any card, manage bookmarks, and track all requests in one place.
+            </p>
+            <span class="bento-cta">Manage Requests &rarr;</span>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <!-- =======================================================
          VIEW 1: ALUMNI DIRECTORY (Search, Filters, Sort, Cards)
          ======================================================= -->
-    <div id="directoryView" class="tab-panel">
+    <div id="directoryView" class="tab-panel hidden">
       <section class="controls-panel" aria-label="Search, filter, and sort alumni">
         <div class="controls-grid">
           <!-- Live text search by Name, Company, Role, or Tech -->
