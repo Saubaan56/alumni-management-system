@@ -36,7 +36,7 @@ A centralised, client-side Alumni Directory built with **Semantic HTML5, CSS3, V
 ## Project Structure
 ```text
 alumni-management-system/
-├── index.html          # Semantic HTML5 layout, 3-tab views, theme toggle & modal
+├── index.html          # Semantic HTML5 layout, 4 views (Home, Directory, Dashboard, Requests), theme toggle & modal
 ├── css/
 │   └── style.css       # Monochrome minimalist design system, dark mode tokens & card tiers
 ├── js/
@@ -47,6 +47,49 @@ alumni-management-system/
 │   ├── landing.js      # Interactive Home screen: featured card fan, count-up stats & tilt
 │   └── app.js          # Central state, tab navigation, search/filter/sort pipeline & modals
 └── README.md
+```
+
+---
+
+## Architecture
+
+AMS runs 100% client-side using a unidirectional state-to-DOM flow (`state` → filter/sort → render → `localStorage`), with six focused vanilla ES6+ modules loaded in order via `defer`.
+
+```mermaid
+flowchart TD
+    HTML["index.html (Layout & Views)"] --> CSS["css/style.css (Design Tokens & Dark Mode)"]
+    HTML --> JS
+
+    subgraph CDN["External Libraries (CDN)"]
+        XLSX["SheetJS (XLSX)"]
+        CHART["Chart.js"]
+    end
+
+    subgraph JS["Vanilla JS Modules (defer)"]
+        DATA["js/data.js (Mock Alumni)"]
+        STORAGE["js/storage.js (Persistence)"]
+        EXCEL["js/excel.js (Excel I/O)"]
+        CHARTS["js/charts.js (Charts & Leaderboard)"]
+        LANDING["js/landing.js (Home Hero & Matcher)"]
+        APP["js/app.js (State, Filters & Events)"]
+    end
+
+    LS[("localStorage (4 keys)")]
+    DOM["Browser DOM"]
+
+    DATA --> STORAGE
+    STORAGE <--> LS
+    XLSX --> EXCEL
+    CHART --> CHARTS
+
+    STORAGE --> APP
+    EXCEL --> APP
+    CHARTS --> APP
+    LANDING <--> APP
+
+    APP <--> DOM
+    CHARTS --> DOM
+    LANDING --> DOM
 ```
 
 ---
